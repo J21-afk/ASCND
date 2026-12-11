@@ -1,6 +1,6 @@
 import {makeGate,wakeCommand,normalize} from "./voice-gate.mjs";
 import { Conversation } from "@elevenlabs/client";
-import {prices, stages, localDate, createPayload, brief, exactMatch} from "./operations.mjs";
+import {prices, stages, localDate, localClock, createPayload, brief, exactMatch} from "./operations.mjs";
 import { readBusiness } from "./ascnd-voice-data.mjs";
 const root=document.createElement("section");
 root.id="ascnd-voice";
@@ -84,7 +84,17 @@ async function startConversation(fromWake,command){
  clientTools:{get_business_data:async args=>{
  if(id!==generation||!signedIn())return JSON.stringify({error:"Session ended."});
  if(!live)return JSON.stringify({error:"Live data sharing disabled. Ask the owner to enable it before starting another session."});
- try{return JSON.stringify(args.area==="briefing"?await getBrief():args.area==="reminders"?(await api("/api/voice/reminders")).slice(0,25).map(r=>({business:r.business,date:r.date,note:r.note})):await readBusiness(window.fetch.bind(window),args));}catch{return JSON.stringify({error:"OS request failed."});}
+ const clock=localClock(), area=String(args?.area||"briefing").trim().toLowerCase();
+ if(area==="clock")return JSON.stringify({clock});
+ const fail=reason=>{log("Business lookup: "+reason);return JSON.stringify({error:reason,area,clock});};
+ try{
+ let result;
+ if(area==="briefing")result=await getBrief();
+ else if(area==="reminders"){const records=(await api("/api/voice/reminders")).slice(0,25).map(r=>({business:r.business,date:r.date,note:r.note}));result={area,records};}
+ else result=await readBusiness(window.fetch.bind(window),{...args,area});
+ if(result.error)return fail(result.error);
+ return JSON.stringify({...result,clock});
+ }catch(e){return fail(e.status?"OS data request returned HTTP "+e.status+".":"OS data request did not complete.");}
  },business_action:async args=>JSON.stringify(await handleAction(args,id))},
  onConnect:()=>{if(id===generation){status("Listening");idle();}},
  onDisconnect:()=>{if(id===generation){generation++;reset();status("Disconnected");scheduleRecognition(1000);}},
@@ -92,7 +102,7 @@ async function startConversation(fromWake,command){
  onMessage:msg=>{
  if(id!==generation)return;const {message,source,event_id}=msg;addMessage(source==="user"?"user":"agent",message);if(!Number.isFinite(event_id))return;
  lastEvent=Math.max(lastEvent,event_id);
- if(source==="user"){lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
+ if(source==="user"){sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
  if(["james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
  if(["cancel","cancel that","cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
  if(gate.current()){if(gate.transcript(message,event_id,id)){status("Confirmation received");}else if(!gate.current()){clearPending();status("Listening");}}
@@ -102,14 +112,16 @@ async function startConversation(fromWake,command){
  onError:()=>{if(id===generation){log("Voice connection error.");void stop();}}
  });
  if(id!==generation){await s.endSession();return;}session=s;busy=false;syncStandby();timer=setTimeout(()=>void stop(),10*60*1000);idle();
+ sendClock(s);
  if(command){s.sendUserMessage(command);addMessage("user",command);}
  }catch(e){if(id===generation){reset();status("Offline");log(e.message||"Connection failed.");scheduleRecognition(1500);}}
 }
 window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
+function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
- const res=await window.fetch(url,opts),data=await res.json();if(!res.ok)throw Error(data.error||data.message||"Request failed.");return data;
+ const res=await window.fetch(url,opts);if(!res.ok){const data=await res.json().catch(()=>({}));throw Object.assign(Error(data.error||data.message||"Request failed."),{status:res.status});}return await res.json();
 }
 async function getBrief(){const rows=await api("/api/opportunities");try{return brief(rows,await api("/api/voice/reminders"));}catch{return {...brief(rows,[]),dueReminders:null,due:[],reminderStatus:"Follow-up storage unavailable."};}}
 function stageLabel(s){return String(s||"Unknown").toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());}

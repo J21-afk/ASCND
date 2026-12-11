@@ -4,6 +4,11 @@ export const prices=Object.freeze(Object.fromEntries(Object.entries(ids).map(([k
 export const stages=["NEW","REVIEW","CONTACTED","DISCOVERY","FOLLOW-UP","PROPOSAL","WON","LOST","CLOSED"];
 const closed=r=>["WON","LOST","CLOSED"].includes(String(r.stage).toUpperCase());
 export const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
+export function localClock(now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+ const dateParts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
+ const part=key=>dateParts.find(p=>p.type===key).value;
+ return {date:part("year")+"-"+part("month")+"-"+part("day"),localTime:new Intl.DateTimeFormat("en-US",{timeZone,weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(now),timeZone,utc:now.toISOString(),source:"Owner device clock"};
+}
 export function createPayload(args){
  const name=String(args.business||"").trim();if(!name||name.length>120||/[%_]/.test(name))throw Error("Enter an exact business name without wildcard characters.");
  const keys=[...new Set(String(args.packages||"").toLowerCase().split(",").map(s=>s.trim().replaceAll(" ","_")).filter(Boolean))];
