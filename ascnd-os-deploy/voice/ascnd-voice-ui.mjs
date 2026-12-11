@@ -4,60 +4,79 @@ import {prices, stages, localDate, createPayload, brief, exactMatch} from "./ope
 import { readBusiness } from "./ascnd-voice-data.mjs";
 const root=document.createElement("section");
 root.id="ascnd-voice";
-root.innerHTML='<button type="button" id="av-launch">◉ ASCND VOICE</button><div id="av-panel" hidden><strong>ASCND / JAMES</strong><p id="av-status" role="status">Offline</p><p>Wake with Hey ASCND. Active audio and selected records go to ElevenLabs (usage charges may apply). Standby microphone mode is optional. Changes require a specific spoken or on-screen confirmation.</p><label><input id="av-real" type="checkbox"> Allow selected live business records and approved actions</label><label><input id="av-voice-approval" type="checkbox"> Allow spoken confirmation of routine changes</label><div id="av-standby-controls"><button id="av-arm" type="button">Enable standby (local)</button> <button id="av-browser-arm" type="button">Browser standby (may use cloud recognition)</button> <button id="av-disarm" type="button" disabled>Disable standby</button></div><p id="av-standby-info"></p><p id="av-brief"></p><button id="av-check" type="button">Check business briefing</button><div id="av-reminders"></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><div id="av-log" role="log" aria-live="polite"></div><button id="av-start">Activate James</button> <button id="av-stop" disabled>End session</button></div>';
+root.innerHTML='<button type="button" id="av-launch" aria-expanded="false"><span class="av-orb"></span><span><strong>ASCND Assistant</strong><small id="av-launch-status">Starting…</small></span><span class="av-chevron">⌃</span></button><section id="av-panel" aria-label="ASCND Assistant — Conversation with James" hidden><header class="av-header"><div class="av-avatar">J</div><div class="av-identity"><strong>James</strong><span>ASCND Assistant · Your executive assistant</span><p id="av-status" role="status">Starting…</p></div><button id="av-close" type="button" aria-label="Close conversation">×</button></header><div id="av-setup" hidden><p id="av-standby-info"></p><button id="av-arm" type="button">Enable wake phrase</button></div><div id="av-log" role="log" aria-live="polite"><div class="av-welcome"><strong>Good to have you back.</strong><p>Say “ASCND, are you there?” or include ASCND in your request.</p></div></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><footer class="av-footer"><div class="av-ready"><span class="av-status-dot"></span><span id="av-hint">Preparing wake detection</span></div><div class="av-actions"><button id="av-start" type="button" hidden>Talk now</button><button id="av-stop" type="button" hidden>End conversation</button><button id="av-disarm" type="button">Pause microphone</button></div><details class="av-privacy"><summary>Privacy & listening</summary><p>Selected business records and active conversation audio go to ElevenLabs. Local wake detection stays on-device; browser wake detection may use a cloud speech service. Record changes still require approval. Listening stops when you sign out or close this page.</p><button id="av-browser-arm" type="button">Use browser wake detection</button></details><div class="av-brand-credit">Created by ASCND Systems · Powered by ASCND Intelligence</div></footer></section>';
 document.body.append(root);
 const $=id=>root.querySelector("#av-"+id);
-let session=null,busy=false,generation=0,timer,live=false,monitoring=null,idleTimer,approvalTimer,closing=false;
+let session=null,busy=false,generation=0,timer,live=false,idleTimer,approvalTimer,closing=false;
 let standby=null,recognition=null,restartTimer,standbyEpoch=0,setup=false,lastEvent=-1,lastUserEvent=-1,voiceAllowed=false;
 const gate=makeGate();
 const signedIn=()=>!document.body.classList.contains("os-auth-locked");
-const status=s=>{$("status").textContent=s;$("launch").textContent="◉ ASCND VOICE · "+s;};
-function log(s){const p=document.createElement("p");p.textContent=s;$("log").append(p);while($("log").children.length>30)$("log").firstChild.remove();$("log").scrollTop=$("log").scrollHeight;}
+let currentStatus="Starting…",setupReason="";
+const preferenceKey="ascnd-james-listening-v1";
+const getPreference=()=>{try{return localStorage.getItem(preferenceKey)||"local";}catch{return "local";}};
+const setPreference=v=>{try{localStorage.setItem(preferenceKey,v);}catch{}};
+const status=s=>{currentStatus=s;$("status").textContent=s;$("launch-status").textContent=s==="Standby"?"Ready · Say ASCND":s;root.dataset.status=s==="Standby"?"ready":s==="Listening"||s==="Speaking"?"active":s==="Awaiting confirmation"?"approval":"idle";$("hint").textContent=s==="Standby"?"Say “ASCND”":s==="Listening"?"Listening to you":s==="Speaking"?"James is speaking":s==="Paused"?"Microphone paused":s==="Setup required"?"Wake detection needs one-time setup":s;syncStandby();};
+function showPanel(open){$("panel").hidden=!open;$("launch").setAttribute("aria-expanded",String(open));}
+function addMessage(role,message){if(!String(message||"").trim())return;const welcome=$("log").querySelector(".av-welcome");welcome?.remove();const item=document.createElement("div");item.className="av-message av-"+role;const label=document.createElement("span");label.className="av-message-label";label.textContent=role==="user"?"You":role==="agent"?"James":"System";const bubble=document.createElement("p");bubble.textContent=String(message);item.append(label,bubble);$("log").append(item);while($("log").children.length>60)$("log").firstChild.remove();$("log").scrollTop=$("log").scrollHeight;}
+function log(s){addMessage("system",s);}
 function clearPending(){gate.cancel();clearTimeout(approvalTimer);$("approval").hidden=true;$("approval").replaceChildren();}
-function reset(){clearPending();clearTimeout(timer);clearTimeout(idleTimer);session=null;busy=false;$("start").disabled=false;$("stop").disabled=true;$("real").disabled=false;$("voice-approval").disabled=false;}
-function syncStandby(){$("arm").disabled=!!standby||setup;$("browser-arm").disabled=!!standby||setup;$("disarm").disabled=!standby&&!setup;$("standby-info").textContent=standby==="local"?"Local wake phrase enabled; microphone stays available while this page is open.":standby==="browser"?"Browser recognition enabled; standby audio may be sent to the browser provider.":"";}
+function reset(){clearPending();clearTimeout(timer);clearTimeout(idleTimer);session=null;busy=false;live=false;voiceAllowed=false;syncStandby();}
+function syncStandby(){const active=!!session||busy||closing;const needsSetup=!standby&&!setup&&!active&&currentStatus!=="Paused";$("setup").hidden=!needsSetup;$("standby-info").textContent=setupReason||"Allow microphone access once to wake James by voice.";$("arm").disabled=setup||active;$("browser-arm").disabled=setup||active||!!standby;$("start").hidden=active||!!standby||setup||currentStatus==="Paused";$("stop").hidden=!active;$("stop").disabled=closing;$("disarm").textContent=currentStatus==="Paused"?"Resume microphone":"Pause microphone";$("disarm").disabled=closing;}
+function setupRequired(reason){setupReason=reason;disarm();status("Setup required");}
 function haltRecognition(){clearTimeout(restartTimer);const r=recognition;recognition=null;if(r)try{r.abort();}catch{}}
 function disarm(){standbyEpoch++;standby=null;setup=false;haltRecognition();syncStandby();if(!session&&!busy&&!closing)status("Offline");}
 function idle(){clearTimeout(idleTimer);if(standby)idleTimer=setTimeout(()=>{if(gate.current()||actionBusy||committing||busy){idle();return;}void stop();},60000);}
-async function stop({rearm=true}={}){if(closing)return;closing=true;generation++;const existing=session;reset();status("Offline");if(existing)try{await existing.endSession();}catch{}closing=false;if(rearm&&standby&&signedIn())scheduleRecognition(500);}
+async function stop({rearm=true}={}){if(closing)return;closing=true;generation++;const existing=session;reset();status(rearm&&standby?"Returning to standby…":getPreference()==="paused"?"Paused":"Offline");if(existing)try{await existing.endSession();}catch{}closing=false;syncStandby();if(rearm&&standby&&signedIn())scheduleRecognition(500);}
 function scheduleRecognition(delay=600){clearTimeout(restartTimer);if(standby&&!busy&&!session&&!closing&&signedIn())restartTimer=setTimeout(startRecognition,delay);}
 function startRecognition(){
  if(!standby||busy||session||closing||recognition||!signedIn())return;
- const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){disarm();log("Wake phrase unsupported in this browser.");return;}
- const r=new R();if(standby==="local"){if(!("processLocally" in r)){disarm();log("On-device recognition unavailable.");return;}r.processLocally=true;}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setupRequired("This browser does not support wake detection. You can still talk to James manually.");return;}
+ const r=new R();if(standby==="local"){if(!("processLocally" in r)){setupRequired("Local wake detection is not supported here. Enable browser wake detection in Privacy & listening.");return;}r.processLocally=true;}
  r.lang="en-US";r.continuous=true;r.interimResults=false;recognition=r;let command=null,failed=false;
  r.onstart=()=>{if(recognition===r)status("Standby");};
  r.onresult=e=>{if(recognition!==r||command!==null)return;for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const w=wakeCommand(e.results[i][0].transcript);if(w){command=w.command;status("Waking…");try{r.stop();}catch{recognition=null;void startConversation(true,command);}break;}}};
- r.onerror=e=>{if(recognition!==r)return;if(["no-speech","aborted"].includes(e.error))return;failed=true;log("Standby recognition stopped: "+e.error);disarm();};
+ r.onerror=e=>{if(recognition!==r)return;if(["no-speech","aborted"].includes(e.error))return;failed=true;setupRequired("Microphone or wake detection needs attention ("+e.error+"). Try enabling the wake phrase again.");};
  r.onend=()=>{if(recognition!==r)return;recognition=null;if(failed||!standby)return;if(command!==null){void startConversation(true,command);}else scheduleRecognition(750);};
- try{r.start();}catch(e){disarm();log("Could not start standby: "+e.message);}
+ try{r.start();}catch(e){setupRequired("Could not start wake detection. Check microphone permissions and enable it once.");}
 }
-async function arm(mode){
- if(standby||setup||!signedIn())return;
+async function arm(mode,{interactive=false}={}){
+ if(standby||setup||busy||session||!signedIn()||getPreference()==="paused"&&!interactive)return;
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;
- if(!R){log("Wake detection is not supported by this browser. Activate James still works.");return;}
- if(!confirm(mode==="local"?"Enable on-device microphone standby? ElevenLabs connects only after a wake phrase.":"Enable browser microphone standby? Audio may be transmitted to your browser's speech service, including before the wake phrase. ElevenLabs connects only after wake."))return;
- const epoch=++standbyEpoch;setup=true;syncStandby();
+ if(!R){setupRequired("Wake detection is not supported in this browser. Talk now is still available.");return;}
+ if(mode==="browser"&&getPreference()!=="browser"){
+  if(!interactive||!confirm("Use browser wake detection? Your browser may send ambient speech to its recognition service before you say ASCND. This choice is remembered on this device. ElevenLabs connects only after wake."))return;
+  setPreference("browser");
+ }
+ if(interactive&&mode==="local")setPreference("local");
+ const epoch=++standbyEpoch;setup=true;status("Preparing standby…");
  try{
  if(mode==="local"){
-  if(!("processLocally" in new R())||typeof R.available!=="function")throw Error("Local speech recognition unavailable here. Try a supported Chrome version or explicitly enable browser standby.");
+  if(!("processLocally" in new R())||typeof R.available!=="function")throw Error("Local wake detection is unavailable in this browser. Choose Enable wake phrase to approve browser detection.");
   const options={langs:["en-US"],processLocally:true};let availability=await R.available(options);
-  if(availability==="downloadable"||availability==="downloading"){if(typeof R.install!=="function")throw Error("Local English language pack cannot be installed.");if(!await R.install(options))throw Error("Language pack installation failed.");availability=await R.available(options);}
-  if(availability!=="available")throw Error("Local English recognition unavailable.");
+  if(availability==="downloadable"||availability==="downloading"){
+   if(!interactive)throw Error("One-time setup: install the on-device English speech pack.");
+   if(typeof R.install!=="function"||!await R.install(options))throw Error("Local English speech pack could not be installed. Browser wake detection is available in Privacy & listening.");
+   availability=await R.available(options);
+  }
+  if(availability!=="available")throw Error("Local recognition is unavailable. You can enable browser wake detection instead.");
  }
- if(epoch!==standbyEpoch||!signedIn())return;standby=mode;
- }catch(e){if(epoch===standbyEpoch)log(e.message);}
+ if(epoch!==standbyEpoch||!signedIn())return;standby=mode;setupReason="";
+ }catch(e){if(epoch===standbyEpoch){setupReason=e.message;status("Setup required");}}
  finally{if(epoch===standbyEpoch){setup=false;syncStandby();if(standby){status("Starting standby…");scheduleRecognition(0);}}}
 }
-$("arm").onclick=()=>void arm("local");$("browser-arm").onclick=()=>void arm("browser");$("disarm").onclick=()=>{disarm();void stop({rearm:false});};
-$("launch").onclick=()=>{$("panel").hidden=!$("panel").hidden;if(!$("panel").hidden)void refreshBrief();};
+function autoArm(){if(!signedIn()||standby||setup||busy||session)return;if(getPreference()==="paused"){status("Paused");return;}void arm(getPreference()==="browser"?"browser":"local");}
+$("arm").onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;const mode=getPreference()==="browser"||!R||!("processLocally" in new R())||typeof R.available!=="function"||/local recognition is unavailable/i.test(setupReason)?"browser":"local";void arm(mode,{interactive:true});};
+$("browser-arm").onclick=()=>{if(standby)disarm();void arm("browser",{interactive:true});};
+$("disarm").onclick=()=>{if(getPreference()==="paused"){let prev="local";try{prev=localStorage.getItem(preferenceKey+"-previous")||"local";}catch{}setPreference(prev);autoArm();return;}try{localStorage.setItem(preferenceKey+"-previous",getPreference());}catch{}setPreference("paused");disarm();void stop({rearm:false});status("Paused");};
+$("launch").onclick=()=>showPanel($("panel").hidden);
+$("close").onclick=()=>showPanel(false);
 $("stop").onclick=()=>void stop();
 $("start").onclick=()=>void startConversation(false,"");
 async function startConversation(fromWake,command){
  if(busy||session||closing||!signedIn())return;
- if(!fromWake&&!confirm("Start an ElevenLabs voice session? Microphone audio will be sent to ElevenLabs. Usage limits or charges apply."))return;
- haltRecognition();$("panel").hidden=false;
- const id=++generation;busy=true;live=$("real").checked;voiceAllowed=$("voice-approval").checked;lastEvent=-1;lastUserEvent=-1;$("real").disabled=true;$("voice-approval").disabled=true;$("start").disabled=true;$("stop").disabled=false;$("log").replaceChildren();status("Connecting…");
+ if(getPreference()==="paused")return;
+ haltRecognition();showPanel(true);
+ const id=++generation;busy=true;live=true;voiceAllowed=true;lastEvent=-1;lastUserEvent=-1;status("Connecting…");
  try {
  const res=await fetch("/api/voice/session",{method:"POST"});const json=await res.json();if(!res.ok)throw Error(json.error||"Session unavailable.");
  if(id!==generation)return;
@@ -71,10 +90,10 @@ async function startConversation(fromWake,command){
  onDisconnect:()=>{if(id===generation){generation++;reset();status("Disconnected");scheduleRecognition(1000);}},
  onModeChange:({mode})=>{if(id!==generation)return;if(mode==="speaking"){gate.speaking();clearTimeout(idleTimer);}else{gate.listening();idle();}status(committing?"Executing":gate.current()?"Awaiting confirmation":mode==="speaking"?"Speaking":"Listening");},
  onMessage:msg=>{
- if(id!==generation)return;const {message,source,event_id}=msg;log((source==="user"?"You: ":"James: ")+message);if(!Number.isFinite(event_id))return;
+ if(id!==generation)return;const {message,source,event_id}=msg;addMessage(source==="user"?"user":"agent",message);if(!Number.isFinite(event_id))return;
  lastEvent=Math.max(lastEvent,event_id);
  if(source==="user"){lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
- if(["james go on standby","go on standby","hey ascnd go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
+ if(["james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
  if(["cancel","cancel that","cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
  if(gate.current()){if(gate.transcript(message,event_id,id)){status("Confirmation received");}else if(!gate.current()){clearPending();status("Listening");}}
  idle();
@@ -82,12 +101,12 @@ async function startConversation(fromWake,command){
  },
  onError:()=>{if(id===generation){log("Voice connection error.");void stop();}}
  });
- if(id!==generation){await s.endSession();return;}session=s;busy=false;timer=setTimeout(()=>void stop(),10*60*1000);idle();
- if(command){s.sendUserMessage(command);log("You (wake command): "+command);}
+ if(id!==generation){await s.endSession();return;}session=s;busy=false;syncStandby();timer=setTimeout(()=>void stop(),10*60*1000);idle();
+ if(command){s.sendUserMessage(command);addMessage("user",command);}
  }catch(e){if(id===generation){reset();status("Offline");log(e.message||"Connection failed.");scheduleRecognition(1500);}}
 }
-window.addEventListener("pagehide",()=>{clearInterval(monitoring);disarm();void stop({rearm:false});});
-document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){clearInterval(monitoring);disarm();void stop({rearm:false});}},true);
+window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
+document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
  const res=await window.fetch(url,opts),data=await res.json();if(!res.ok)throw Error(data.error||data.message||"Request failed.");return data;
@@ -95,22 +114,10 @@ async function api(url,body){
 async function getBrief(){const rows=await api("/api/opportunities");try{return brief(rows,await api("/api/voice/reminders"));}catch{return {...brief(rows,[]),dueReminders:null,due:[],reminderStatus:"Follow-up storage unavailable."};}}
 function stageLabel(s){return String(s||"Unknown").toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());}
 function money(n){return new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",maximumFractionDigits:0}).format(n);}
-async function refreshBrief(){
- if(document.body.classList.contains("os-auth-locked"))return;
- try{
- const [rows,reminders]=await Promise.all([api("/api/opportunities"),api("/api/voice/reminders")]);const b=brief(rows,reminders);
- $("brief").textContent=b.active+" active · "+b.followUps+" follow-ups · "+b.proposals+" proposals · "+money(b.openPipelineValue)+" open pipeline · "+b.dueReminders+" due reminders";
- const list=$("reminders");list.replaceChildren();
- for(const r of reminders.slice().sort((a,b)=>a.date.localeCompare(b.date)).slice(0,20)){
- const line=document.createElement("div"),text=document.createElement("span"),button=document.createElement("button");text.textContent=r.date+" · "+r.business+" · "+r.note+(r.date<=localDate()?" (due)":"");button.textContent="Done";button.type="button";
- button.onclick=async()=>{if(!confirm("Clear the follow-up date? The next-action note is retained."))return;try{await api("/api/voice/operation",{action:"complete_reminder",reminderId:r.id});await refreshBrief();}catch(e){log(e.message);}};
- line.append(text,button);list.append(line);
- }
- }catch(e){$("brief").textContent="Briefing unavailable: "+e.message;}
-}
-$("check").onclick=refreshBrief;
-new MutationObserver(()=>{if(!signedIn()){disarm();void stop({rearm:false});}}).observe(document.body,{attributes:true,attributeFilter:["class"]});
-monitoring=setInterval(()=>{if(!$("panel").hidden&&!document.body.classList.contains("os-auth-locked"))void refreshBrief();},60000);
+let wasSignedIn=signedIn(),signingOut=false;
+document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout"))signingOut=true;},true);
+new MutationObserver(()=>{const now=signedIn();if(now===wasSignedIn)return;wasSignedIn=now;if(!now){disarm();void stop({rearm:false});$("log").replaceChildren();}else if(!signingOut)autoArm();}).observe(document.body,{attributes:true,attributeFilter:["class"]});
+if(wasSignedIn)autoArm();
 function displayPending(details,id,voice){
  const panel=$("approval");panel.hidden=false;panel.replaceChildren();
  const text=document.createElement("pre"),yes=document.createElement("button"),no=document.createElement("button");
@@ -128,7 +135,7 @@ async function commit(id,method){
  try{
  const result=await api(url,body);
  if(action==="create"||action==="stage"||action==="note"||action==="reminder"){for(const fn of ["loadOpportunities","loadCompanies","loadContacts"])if(typeof window[fn]==="function")try{await window[fn]();}catch{}}
- void refreshBrief();if(id===generation){log("Approved operation completed: "+action);status("Listening");}
+ if(id===generation){log("Approved operation completed: "+action);status("Listening");}
  return {success:true,detail:action==="reminder"?"Follow-up saved in ASCND OS.":"OS operation completed.",opportunity:result.opportunity?{business:result.opportunity.business_name,stage:result.opportunity.stage}:undefined};
  }catch(e){return {error:e.message||"Operation unavailable. Check OS before retrying."};}finally{committing=false;}
 }
@@ -162,7 +169,7 @@ async function handleAction(args,id){
  if(id!==generation||lastUserEvent!==originalEvent)return {error:"Request changed while preparing. Ask again; nothing changed."};
  let voice=voiceAllowed&&!(action==="stage"&&["WON","LOST","CLOSED"].includes(body.stage));
  const details=gate.prepare({action,url,body},summary,id,voice,lastEvent);voice=!!details.confirmation;
- displayPending(details,id,voice);
+ showPanel(true);displayPending(details,id,voice);
  return {pending:true,...details,detail:voice?"Say the summary verbatim, optionally preceded by “Certainly, Julian.” End with “Shall I proceed?” Wait for a separate explicit reply such as “Yes, proceed” or “Go ahead”, then call business_action with action confirm. Never claim success before the tool result.":"Read the exact summary and ask the owner to click Approve action. No change yet."};
  }catch(e){return {error:e.message||"Operation unavailable. Check OS before retrying."};}finally{actionBusy=false;}
 }
