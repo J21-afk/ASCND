@@ -1,0 +1,33 @@
+export const normalize=s=>String(s??"").toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim();
+export const approvalQuestion="Shall I proceed?";
+const explicitApprovals=new Set(["yes proceed","yes please proceed","please proceed","go ahead","yes go ahead","yes please go ahead","please go ahead","yes james proceed","james proceed","that s correct proceed","that is correct proceed","proceed"]);
+export function wakeCommand(s){
+ const m=String(s??"").trim().match(/^hey[\s,]+(?:ascnd|ascend|a[\s.]*s[\s.]*c[\s.]*n[\s.]*d)(?=$|[\s,.!?;:])\s*[,.:!?;]?\s*(.*)$/i);
+ return m?{command:m[1].trim()}:null;
+}
+export function makeGate({now=()=>Date.now(),ttl=30000}={}){
+ let pending=null;
+ const cancel=()=>{pending=null;};
+ return {
+  prepare(payload,summary,session,voice,lastEvent){
+   pending={payload:structuredClone(payload),summary,session,voice,expires:now()+ttl,lastEvent,readback:false,heardSpeaking:false,ready:false,authorized:false};
+   return {summary,confirmation:voice?"Yes, proceed.":null,question:voice?approvalQuestion:null,expiresInSeconds:ttl/1000};
+  },
+  current(){if(pending&&now()>=pending.expires)cancel();return pending;},
+  readback(text,event,session){
+   const p=this.current();if(!p||session!==p.session||!p.voice||!Number.isFinite(event)||event<p.lastEvent)return false;
+   const n=normalize(text),q=normalize(approvalQuestion),summary=normalize(p.summary);
+   if(!n.endsWith(q)||!n.slice(0,-q.length).trim().endsWith(summary)){p.readback=false;p.ready=false;return false;}
+   p.readback=true;p.lastEvent=event;return true;
+  },
+  listening(){const p=this.current();if(p?.readback&&p.heardSpeaking)p.ready=true;},
+  speaking(){const p=this.current();if(p){p.heardSpeaking=true;p.ready=false;}},
+  transcript(text,event,session){
+   const p=this.current();if(!p||session!==p.session||!Number.isFinite(event)||event<=p.lastEvent)return false;
+   p.lastEvent=event;if(p.voice&&p.readback&&p.ready&&!p.authorized&&explicitApprovals.has(normalize(text))){p.authorized=true;return true;}
+   cancel();return false;
+  },
+  take(session,method){const p=this.current();if(!p||p.session!==session||!(method==="click"||(method==="voice"&&p.authorized)))return null;cancel();return p.payload;},
+  cancel
+ };
+}

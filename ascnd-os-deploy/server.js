@@ -4984,6 +4984,8 @@ app.get(
    ========================================================= */
 
 require("./company-demos-api").installCompanyDemoRoutes(app, supabase);
+require("./ascnd-voice-api")(app);
+require("./ascnd-voice-operations")(app, supabase);
 
 app.listen(
     PORT,
