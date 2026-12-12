@@ -19,7 +19,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.equal(el("hint").textContent,"Standing by");assert.equal(requests.length,0);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey, a scent, are you there?"},{transcript:"Hey ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(el("panel").hidden,false);
- const wakeCount=requests.length;const skipped=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(skipped.skipped,true);assert.equal(requests.length,wakeCount);assert.match(contexts[0],/only checking availability/);
+ const wakeCount=requests.length;const skipped=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(skipped.skipped,true);assert.equal(requests.length,wakeCount);assert.match(contexts[0],/only checking availability/);assert.match(contexts[0],/For you, sir, always/);
  sdk.onMessage({source:"user",message:"Give me a briefing",event_id:1});
  const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[1],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
  failData=true;
@@ -28,7 +28,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  sdk.onMessage({source:"ai",message:"For you, Julian, always.",event_id:1});assert.match(el("log").textContent,/ASCND, are you there/);assert.match(el("log").textContent,/For you, Julian, always/);assert.equal(el("log").querySelectorAll(".av-user").length,2);
  sdk.onMessage({source:"user",message:"Move Test Plumbing to follow-up",event_id:2});const p=JSON.parse(await sdk.clientTools.business_action({action:"stage",business:"Test Plumbing",stage:"FOLLOW-UP"}));assert.equal(p.pending,true);assert.equal(requests.filter(x=>x==="/api/voice/operation").length,0);assert.equal(el("approval").hidden,false);
  sdk.onMessage({source:"user",message:"cancel that action",event_id:3});assert.equal(el("approval").hidden,true);
- sdk.onMessage({source:"user",message:"James go on standby",event_id:4});await ready();runShort();assert.equal(closed,1);assert.equal(el("status").textContent,"Standby");
+ sdk.onMessage({source:"user",message:"JARVIS go on standby",event_id:4});await ready();runShort();assert.equal(closed,1);assert.equal(el("status").textContent,"Standby");
  el("disarm").click();await ready();assert.equal(el("status").textContent,"Paused");assert.equal(w.localStorage.getItem("ascnd-james-listening-v1"),"paused");
  el("disarm").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  w.document.body.classList.add("os-auth-locked");await ready();assert.equal(el("status").textContent,"Offline");assert.equal(el("log").textContent,"");
@@ -75,4 +75,15 @@ test("bare availability checks are distinguished from requests",async()=>{
  const {availabilityOnly}=await import("../voice/voice-gate.mjs");
  for(const s of ["Hey, ASCND, you there?","Hey ASCND","Hey Ascend, are you available?","Hey ASCND, good morning","thanks"])assert.equal(availabilityOnly(s),true);
  for(const s of ["Hey ASCND, give me a briefing","Hey ASCND, what time is it?","How many opportunities?","Hey ASCND, create an opportunity"])assert.equal(availabilityOnly(s),false);
+});
+
+test("JARVIS is an additional intentional wake name, with contextual greeting classification",async()=>{
+ const {wakeCommand,availabilityOnly,greetingText}=await import("../voice/voice-gate.mjs");
+ assert.equal(wakeCommand("Jarvis")?.command,"JARVIS");
+ assert.equal(wakeCommand("Hey Jarvis, what's our pipeline?")?.command,"Hey JARVIS, what's our pipeline?");
+ assert.equal(wakeCommand("Jarvis, you there?")?.command,"JARVIS, you there?");
+ assert.equal(wakeCommand("I was talking about Jarvis"),null);
+ assert.equal(availabilityOnly("Hey Jarvis"),true);assert.equal(greetingText("Hey Jarvis"),"");
+ assert.equal(availabilityOnly("Jarvis, you there?"),true);assert.equal(greetingText("Jarvis, you there?"),"you there");
+ assert.equal(availabilityOnly("Jarvis, create an opportunity"),false);
 });

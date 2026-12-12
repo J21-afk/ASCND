@@ -1,10 +1,10 @@
-import {makeGate,makeWakeDetector,availabilityOnly,normalize} from "./voice-gate.mjs";
+import {makeGate,makeWakeDetector,availabilityOnly,greetingText,normalize} from "./voice-gate.mjs";
 import { Conversation } from "@elevenlabs/client";
 import {prices, stages, localDate, localClock, createPayload, brief, exactMatch} from "./operations.mjs";
 import { readBusiness } from "./ascnd-voice-data.mjs";
 const root=document.createElement("section");
 root.id="ascnd-voice";
-root.innerHTML='<button type="button" id="av-launch" aria-expanded="false"><span class="av-orb"></span><span><strong>ASCND Assistant</strong><small id="av-launch-status">Starting…</small></span><span class="av-chevron">⌃</span></button><section id="av-panel" aria-label="ASCND Assistant — Conversation with James" hidden><header class="av-header"><div class="av-avatar">J</div><div class="av-identity"><strong>James</strong><span>ASCND Assistant · Your executive assistant</span><p id="av-status" role="status">Starting…</p></div><button id="av-close" type="button" aria-label="Close conversation">×</button></header><div id="av-log" role="log" aria-live="polite"><div class="av-welcome"><strong>Good to have you back, sir.</strong></div></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><footer class="av-footer"><div class="av-ready"><span class="av-status-dot"></span><span id="av-hint">Preparing wake detection</span></div><div class="av-actions"><button id="av-stop" type="button" hidden>End conversation</button><button id="av-disarm" type="button">Pause microphone</button></div><details class="av-privacy"><summary>Privacy & listening</summary><div id="av-setup" hidden><p id="av-standby-info"></p><button id="av-arm" type="button">Set up microphone</button></div><p>Selected business records and active conversation audio go to ElevenLabs. Local wake detection stays on-device; browser wake detection may use a cloud speech service. Record changes still require approval. Listening stops when you sign out or close this page.</p><button id="av-browser-arm" type="button">Use browser wake detection</button> <button id="av-start" type="button" hidden>Talk now (backup)</button></details><div class="av-brand-credit">Created by ASCND Systems · Powered by ASCND Intelligence</div></footer></section>';
+root.innerHTML='<button type="button" id="av-launch" aria-expanded="false"><span class="av-orb"></span><span><strong>ASCND Assistant</strong><small id="av-launch-status">Starting…</small></span><span class="av-chevron">⌃</span></button><section id="av-panel" aria-label="ASCND Assistant — Conversation with JARVIS" hidden><header class="av-header"><div class="av-avatar">J</div><div class="av-identity"><strong>JARVIS</strong><span>ASCND Assistant · Your executive assistant</span><p id="av-status" role="status">Starting…</p></div><button id="av-close" type="button" aria-label="Close conversation">×</button></header><div id="av-log" role="log" aria-live="polite"><div class="av-welcome"><strong>Good to have you back, sir.</strong></div></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><footer class="av-footer"><div class="av-ready"><span class="av-status-dot"></span><span id="av-hint">Preparing wake detection</span></div><div class="av-actions"><button id="av-stop" type="button" hidden>End conversation</button><button id="av-disarm" type="button">Pause microphone</button></div><details class="av-privacy"><summary>Privacy & listening</summary><div id="av-setup" hidden><p id="av-standby-info"></p><button id="av-arm" type="button">Set up microphone</button></div><p>Selected business records and active conversation audio go to ElevenLabs. Local wake detection stays on-device; browser wake detection may use a cloud speech service. Record changes still require approval. Listening stops when you sign out or close this page.</p><button id="av-browser-arm" type="button">Use browser wake detection</button> <button id="av-start" type="button" hidden>Talk now (backup)</button></details><div class="av-brand-credit">Created by ASCND Systems · Powered by ASCND Intelligence</div></footer></section>';
 document.body.append(root);
 const $=id=>root.querySelector("#av-"+id);
 let session=null,busy=false,generation=0,timer,live=false,idleTimer,approvalTimer,closing=false;
@@ -15,13 +15,13 @@ let currentStatus="Starting…",setupReason="",networkRetries=0;
 const preferenceKey="ascnd-james-listening-v1";
 const getPreference=()=>{try{return localStorage.getItem(preferenceKey)||"local";}catch{return "local";}};
 const setPreference=v=>{try{localStorage.setItem(preferenceKey,v);}catch{}};
-const status=s=>{currentStatus=s;$("status").textContent=s;$("launch-status").textContent=s==="Standby"?"Ready · Say Hey ASCND":s;root.dataset.status=s==="Standby"?"ready":s==="Listening"||s==="Speaking"?"active":s==="Awaiting confirmation"?"approval":"idle";$("hint").textContent=s==="Standby"?"Say “Hey ASCND”":s==="Listening"?"Listening to you":s==="Speaking"?"James is speaking":s==="Paused"?"Microphone paused":s==="Setup required"?"Open Privacy & listening":s==="Reconnecting…"?"Restoring voice standby":s;syncStandby();};
+const status=s=>{currentStatus=s;$("status").textContent=s;$("launch-status").textContent=s==="Standby"?"Ready · Say Hey ASCND or JARVIS":s;root.dataset.status=s==="Standby"?"ready":s==="Listening"||s==="Speaking"?"active":s==="Awaiting confirmation"?"approval":"idle";$("hint").textContent=s==="Standby"?"Say “Hey ASCND” or “JARVIS”":s==="Listening"?"Listening to you":s==="Speaking"?"JARVIS is speaking":s==="Paused"?"Microphone paused":s==="Setup required"?"Open Privacy & listening":s==="Reconnecting…"?"Restoring voice standby":s;syncStandby();};
 function showPanel(open){$("panel").hidden=!open;$("launch").setAttribute("aria-expanded",String(open));}
-function addMessage(role,message){if(!String(message||"").trim())return;const welcome=$("log").querySelector(".av-welcome");welcome?.remove();const item=document.createElement("div");item.className="av-message av-"+role;const label=document.createElement("span");label.className="av-message-label";label.textContent=role==="user"?"You":role==="agent"?"James":"System";const bubble=document.createElement("p");bubble.textContent=String(message);item.append(label,bubble);$("log").append(item);while($("log").children.length>60)$("log").firstChild.remove();$("log").scrollTop=$("log").scrollHeight;}
+function addMessage(role,message){if(!String(message||"").trim())return;const welcome=$("log").querySelector(".av-welcome");welcome?.remove();const item=document.createElement("div");item.className="av-message av-"+role;const label=document.createElement("span");label.className="av-message-label";label.textContent=role==="user"?"You":role==="agent"?"JARVIS":"System";const bubble=document.createElement("p");bubble.textContent=String(message);item.append(label,bubble);$("log").append(item);while($("log").children.length>60)$("log").firstChild.remove();$("log").scrollTop=$("log").scrollHeight;}
 function log(s){addMessage("system",s);}
 function clearPending(){gate.cancel();clearTimeout(approvalTimer);$("approval").hidden=true;$("approval").replaceChildren();}
 function reset(){clearPending();clearTimeout(timer);clearTimeout(idleTimer);session=null;busy=false;live=false;voiceAllowed=false;syncStandby();}
-function syncStandby(){const active=!!session||busy||closing;const needsSetup=(!standby&&!setup&&!active&&currentStatus!=="Paused")||currentStatus==="Reconnecting…";$("setup").hidden=!needsSetup;$("standby-info").textContent=setupReason||"Allow microphone access once to wake James by voice.";$("arm").hidden=!!standby;$("arm").disabled=setup||active;$("browser-arm").disabled=setup||active||standby==="browser"||currentStatus==="Paused";$("start").hidden=active||setup||currentStatus==="Paused"||!signedIn();$("stop").hidden=!active;$("stop").disabled=closing;$("disarm").textContent=currentStatus==="Paused"?"Resume microphone":"Pause microphone";$("disarm").disabled=closing;}
+function syncStandby(){const active=!!session||busy||closing;const needsSetup=(!standby&&!setup&&!active&&currentStatus!=="Paused")||currentStatus==="Reconnecting…";$("setup").hidden=!needsSetup;$("standby-info").textContent=setupReason||"Allow microphone access once to wake JARVIS by voice.";$("arm").hidden=!!standby;$("arm").disabled=setup||active;$("browser-arm").disabled=setup||active||standby==="browser"||currentStatus==="Paused";$("start").hidden=active||setup||currentStatus==="Paused"||!signedIn();$("stop").hidden=!active;$("stop").disabled=closing;$("disarm").textContent=currentStatus==="Paused"?"Resume microphone":"Pause microphone";$("disarm").disabled=closing;}
 function setupRequired(reason){setupReason=reason;disarm();status("Setup required");}
 function haltRecognition(){clearTimeout(restartTimer);clearTimeout(wakeTimer);const r=recognition;recognition=null;if(r)try{r.abort();}catch{}}
 function disarm(){standbyEpoch++;standby=null;setup=false;networkRetries=0;haltRecognition();syncStandby();if(!session&&!busy&&!closing)status("Offline");}
@@ -30,11 +30,11 @@ async function stop({rearm=true}={}){if(closing)return;closing=true;generation++
 function scheduleRecognition(delay=600){clearTimeout(restartTimer);if(standby&&!busy&&!session&&!closing&&signedIn())restartTimer=setTimeout(startRecognition,delay);}
 function startRecognition(){
  if(!standby||busy||session||closing||recognition||!signedIn())return;
- const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setupRequired("This browser does not support wake detection. You can still talk to James manually.");return;}
+ const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setupRequired("This browser does not support wake detection. You can still talk to JARVIS manually.");return;}
  const r=new R();if(standby==="local"){if(!("processLocally" in r)){setupRequired("Local wake detection is not supported here. Enable browser wake detection in Privacy & listening.");return;}r.processLocally=true;}
  r.lang="en-US";r.continuous=true;r.interimResults=false;r.maxAlternatives=3;recognition=r;let command=null,failed=false;const detectWake=makeWakeDetector();
  r.onstart=()=>{if(recognition===r)status("Standby");};
- r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for Hey ASCND";};
+ r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for Hey ASCND or JARVIS";};
  r.onresult=e=>{if(recognition!==r||command!==null)return;networkRetries=0;setupReason="";for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
  const alternatives=Array.from(e.results[i]);const w=detectWake(alternatives.map(a=>a.transcript));
  if(w){command=w.command;status("Waking…");
@@ -117,9 +117,9 @@ async function startConversation(fromWake,command){
  onMessage:msg=>{
  if(id!==generation)return;const {message,source,event_id}=msg;addMessage(source==="user"?"user":"agent",message);if(!Number.isFinite(event_id))return;
  lastEvent=Math.max(lastEvent,event_id);
- if(source==="user"){greetingOnly=availabilityOnly(message);if(greetingOnly)sendGreetingContext(session);else sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
- if(["james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
- if(["cancel","cancel that","cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
+ if(source==="user"){greetingOnly=availabilityOnly(message);if(greetingOnly)sendGreetingContext(session,message);else sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
+ if(["jarvis go on standby","hey jarvis go on standby","jarvis go to sleep","hey jarvis go to sleep","james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
+ if(["cancel","cancel that","cancel that action","jarvis cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
  if(gate.current()){if(gate.transcript(message,event_id,id)){status("Confirmation received");}else if(!gate.current()){clearPending();status("Listening");}}
  idle();
  }else if(source==="ai")gate.readback(message,event_id,id);
@@ -127,13 +127,18 @@ async function startConversation(fromWake,command){
  onError:()=>{if(id===generation){log("Voice connection error.");void stop();}}
  });
  if(id!==generation){await s.endSession();return;}session=s;busy=false;syncStandby();timer=setTimeout(()=>void stop(),10*60*1000);idle();
- if(greetingOnly)sendGreetingContext(s);else sendClock(s);
+ if(greetingOnly)sendGreetingContext(s,command);else sendClock(s);
  if(command){s.sendUserMessage(command);addMessage("user",command);}
  }catch(e){if(id===generation){reset();status("Offline");log(e.message||"Connection failed.");scheduleRecognition(1500);}}
 }
 window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
-function sendGreetingContext(s){try{s?.sendContextualUpdate("The owner is only checking availability or greeting you. Give one short acknowledgment, such as ‘For you, sir, always.’ Do not volunteer time, operational data, or follow-up offers. Wait for a genuine question or command.");}catch{}}
+function sendGreetingContext(s,message){try{
+ const intent=greetingText(message);
+ const examples=/there|available|online|hear me/.test(intent)?"For you, sir, always. / I'm here, sir.":/^good (?:morning|afternoon|evening)$/.test(intent)?"Return the matching greeting, using Mr. Laguna or sir.":/^(?:thanks|thank you)$/.test(intent)?"Of course, sir.": "Yes, sir? / At your service, sir. / Ready, sir.";
+ s?.sendContextualUpdate("Your personal name is JARVIS. The owner is only checking availability or greeting you. Give one short context-appropriate acknowledgment. Examples: "+examples+" Do not volunteer time, operational data, or follow-up offers. Wait for a genuine question or command.");
+ }catch{}}
+
 function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time for ASCND’s Central-time business workspace from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
