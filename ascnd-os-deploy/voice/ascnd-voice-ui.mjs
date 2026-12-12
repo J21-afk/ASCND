@@ -4,11 +4,11 @@ import {prices, stages, localDate, localClock, createPayload, brief, exactMatch}
 import { readBusiness } from "./ascnd-voice-data.mjs";
 const root=document.createElement("section");
 root.id="ascnd-voice";
-root.innerHTML='<button type="button" id="av-launch" aria-expanded="false"><span class="av-orb"></span><span><strong>ASCND Assistant</strong><small id="av-launch-status">Starting…</small></span><span class="av-chevron">⌃</span></button><section id="av-panel" aria-label="ASCND Assistant — Conversation with James" hidden><header class="av-header"><div class="av-avatar">J</div><div class="av-identity"><strong>James</strong><span>ASCND Assistant · Your executive assistant</span><p id="av-status" role="status">Starting…</p></div><button id="av-close" type="button" aria-label="Close conversation">×</button></header><div id="av-setup" hidden><p id="av-standby-info"></p><button id="av-arm" type="button">Enable wake phrase</button></div><div id="av-log" role="log" aria-live="polite"><div class="av-welcome"><strong>Good to have you back.</strong><p>Say “ASCND, are you there?” or include ASCND in your request.</p></div></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><footer class="av-footer"><div class="av-ready"><span class="av-status-dot"></span><span id="av-hint">Preparing wake detection</span></div><div class="av-actions"><button id="av-start" type="button" hidden>Talk now</button><button id="av-stop" type="button" hidden>End conversation</button><button id="av-disarm" type="button">Pause microphone</button></div><details class="av-privacy"><summary>Privacy & listening</summary><p>Selected business records and active conversation audio go to ElevenLabs. Local wake detection stays on-device; browser wake detection may use a cloud speech service. Record changes still require approval. Listening stops when you sign out or close this page.</p><button id="av-browser-arm" type="button">Use browser wake detection</button></details><div class="av-brand-credit">Created by ASCND Systems · Powered by ASCND Intelligence</div></footer></section>';
+root.innerHTML='<button type="button" id="av-launch" aria-expanded="false"><span class="av-orb"></span><span><strong>ASCND Assistant</strong><small id="av-launch-status">Starting…</small></span><span class="av-chevron">⌃</span></button><section id="av-panel" aria-label="ASCND Assistant — Conversation with James" hidden><header class="av-header"><div class="av-avatar">J</div><div class="av-identity"><strong>James</strong><span>ASCND Assistant · Your executive assistant</span><p id="av-status" role="status">Starting…</p></div><button id="av-close" type="button" aria-label="Close conversation">×</button></header><div id="av-setup" hidden><p id="av-standby-info"></p><button id="av-arm" type="button">Enable wake phrase</button></div><div id="av-log" role="log" aria-live="polite"><div class="av-welcome"><strong>Good to have you back, sir.</strong></div></div><div id="av-approval" hidden></div><div id="av-draft" hidden></div><footer class="av-footer"><div class="av-ready"><span class="av-status-dot"></span><span id="av-hint">Preparing wake detection</span></div><div class="av-actions"><button id="av-stop" type="button" hidden>End conversation</button><button id="av-disarm" type="button">Pause microphone</button></div><details class="av-privacy"><summary>Privacy & listening</summary><p>Selected business records and active conversation audio go to ElevenLabs. Local wake detection stays on-device; browser wake detection may use a cloud speech service. Record changes still require approval. Listening stops when you sign out or close this page.</p><button id="av-browser-arm" type="button">Use browser wake detection</button> <button id="av-start" type="button" hidden>Talk now (backup)</button></details><div class="av-brand-credit">Created by ASCND Systems · Powered by ASCND Intelligence</div></footer></section>';
 document.body.append(root);
 const $=id=>root.querySelector("#av-"+id);
 let session=null,busy=false,generation=0,timer,live=false,idleTimer,approvalTimer,closing=false;
-let standby=null,recognition=null,restartTimer,standbyEpoch=0,setup=false,lastEvent=-1,lastUserEvent=-1,voiceAllowed=false;
+let standby=null,recognition=null,restartTimer,wakeTimer,standbyEpoch=0,setup=false,lastEvent=-1,lastUserEvent=-1,voiceAllowed=false;
 const gate=makeGate();
 const signedIn=()=>!document.body.classList.contains("os-auth-locked");
 let currentStatus="Starting…",setupReason="";
@@ -21,9 +21,9 @@ function addMessage(role,message){if(!String(message||"").trim())return;const we
 function log(s){addMessage("system",s);}
 function clearPending(){gate.cancel();clearTimeout(approvalTimer);$("approval").hidden=true;$("approval").replaceChildren();}
 function reset(){clearPending();clearTimeout(timer);clearTimeout(idleTimer);session=null;busy=false;live=false;voiceAllowed=false;syncStandby();}
-function syncStandby(){const active=!!session||busy||closing;const needsSetup=!standby&&!setup&&!active&&currentStatus!=="Paused";$("setup").hidden=!needsSetup;$("standby-info").textContent=setupReason||"Allow microphone access once to wake James by voice.";$("arm").disabled=setup||active;$("browser-arm").disabled=setup||active||!!standby;$("start").hidden=active||!!standby||setup||currentStatus==="Paused";$("stop").hidden=!active;$("stop").disabled=closing;$("disarm").textContent=currentStatus==="Paused"?"Resume microphone":"Pause microphone";$("disarm").disabled=closing;}
+function syncStandby(){const active=!!session||busy||closing;const needsSetup=!standby&&!setup&&!active&&currentStatus!=="Paused";$("setup").hidden=!needsSetup;$("standby-info").textContent=setupReason||"Allow microphone access once to wake James by voice.";$("arm").disabled=setup||active;$("browser-arm").disabled=setup||active||standby==="browser"||currentStatus==="Paused";$("start").hidden=active||setup||currentStatus==="Paused"||!signedIn();$("stop").hidden=!active;$("stop").disabled=closing;$("disarm").textContent=currentStatus==="Paused"?"Resume microphone":"Pause microphone";$("disarm").disabled=closing;}
 function setupRequired(reason){setupReason=reason;disarm();status("Setup required");}
-function haltRecognition(){clearTimeout(restartTimer);const r=recognition;recognition=null;if(r)try{r.abort();}catch{}}
+function haltRecognition(){clearTimeout(restartTimer);clearTimeout(wakeTimer);const r=recognition;recognition=null;if(r)try{r.abort();}catch{}}
 function disarm(){standbyEpoch++;standby=null;setup=false;haltRecognition();syncStandby();if(!session&&!busy&&!closing)status("Offline");}
 function idle(){clearTimeout(idleTimer);if(standby)idleTimer=setTimeout(()=>{if(gate.current()||actionBusy||committing||busy){idle();return;}void stop();},60000);}
 async function stop({rearm=true}={}){if(closing)return;closing=true;generation++;const existing=session;reset();status(rearm&&standby?"Returning to standby…":getPreference()==="paused"?"Paused":"Offline");if(existing)try{await existing.endSession();}catch{}closing=false;syncStandby();if(rearm&&standby&&signedIn())scheduleRecognition(500);}
@@ -32,11 +32,18 @@ function startRecognition(){
  if(!standby||busy||session||closing||recognition||!signedIn())return;
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setupRequired("This browser does not support wake detection. You can still talk to James manually.");return;}
  const r=new R();if(standby==="local"){if(!("processLocally" in r)){setupRequired("Local wake detection is not supported here. Enable browser wake detection in Privacy & listening.");return;}r.processLocally=true;}
- r.lang="en-US";r.continuous=true;r.interimResults=false;recognition=r;let command=null,failed=false;
+ r.lang="en-US";r.continuous=true;r.interimResults=false;r.maxAlternatives=3;recognition=r;let command=null,failed=false;
  r.onstart=()=>{if(recognition===r)status("Standby");};
- r.onresult=e=>{if(recognition!==r||command!==null)return;for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;const w=wakeCommand(e.results[i][0].transcript);if(w){command=w.command;status("Waking…");try{r.stop();}catch{recognition=null;void startConversation(true,command);}break;}}};
+ r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for ASCND";};
+ r.onresult=e=>{if(recognition!==r||command!==null)return;for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
+ const alternatives=Array.from(e.results[i]);const w=alternatives.map(a=>wakeCommand(a.transcript)).find(Boolean);
+ if(w){command=w.command;status("Waking…");
+ // Some recognition engines never emit end after stop(). Release the mic and continue once.
+ wakeTimer=setTimeout(()=>{if(recognition===r){haltRecognition();void startConversation(true,command);}},1500);
+ try{r.stop();}catch{haltRecognition();void startConversation(true,command);}break;}
+ $("hint").textContent="Speech heard · wake word not recognized";}};
  r.onerror=e=>{if(recognition!==r)return;if(["no-speech","aborted"].includes(e.error))return;failed=true;setupRequired("Microphone or wake detection needs attention ("+e.error+"). Try enabling the wake phrase again.");};
- r.onend=()=>{if(recognition!==r)return;recognition=null;if(failed||!standby)return;if(command!==null){void startConversation(true,command);}else scheduleRecognition(750);};
+ r.onend=()=>{if(recognition!==r)return;clearTimeout(wakeTimer);recognition=null;if(failed||!standby)return;if(command!==null){void startConversation(true,command);}else scheduleRecognition(750);};
  try{r.start();}catch(e){setupRequired("Could not start wake detection. Check microphone permissions and enable it once.");}
 }
 async function arm(mode,{interactive=false}={}){
@@ -66,7 +73,7 @@ async function arm(mode,{interactive=false}={}){
 }
 function autoArm(){if(!signedIn()||standby||setup||busy||session)return;if(getPreference()==="paused"){status("Paused");return;}void arm(getPreference()==="browser"?"browser":"local");}
 $("arm").onclick=()=>{const R=window.SpeechRecognition||window.webkitSpeechRecognition;const mode=getPreference()==="browser"||!R||!("processLocally" in new R())||typeof R.available!=="function"||/local recognition is unavailable/i.test(setupReason)?"browser":"local";void arm(mode,{interactive:true});};
-$("browser-arm").onclick=()=>{if(standby)disarm();void arm("browser",{interactive:true});};
+$("browser-arm").onclick=()=>{if(standby==="browser")return;if(getPreference()!=="browser"&&!confirm("Use browser wake detection? Your browser may send ambient speech to its recognition service before you say ASCND. This choice is remembered on this device. ElevenLabs connects only after wake."))return;setPreference("browser");if(standby)disarm();void arm("browser",{interactive:true});};
 $("disarm").onclick=()=>{if(getPreference()==="paused"){let prev="local";try{prev=localStorage.getItem(preferenceKey+"-previous")||"local";}catch{}setPreference(prev);autoArm();return;}try{localStorage.setItem(preferenceKey+"-previous",getPreference());}catch{}setPreference("paused");disarm();void stop({rearm:false});status("Paused");};
 $("launch").onclick=()=>showPanel($("panel").hidden);
 $("close").onclick=()=>showPanel(false);
