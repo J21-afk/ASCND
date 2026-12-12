@@ -7,8 +7,9 @@ export async function readBusiness(fetcher, {area="opportunities", search="", st
   if(!Object.hasOwn(fields,area)) return {error:"Unsupported data area; jobs/calendar are not connected."};
   const res=await fetcher("/api/"+area);
   if(!res.ok) return {error:"OS data unavailable ("+res.status+")."};
-  const data=await res.json();
-  if(!Array.isArray(data)) return {error:"Unexpected data response."};
+  const payload=await res.json();
+  const data=area==="assessments"&&payload?.success===true?payload.assessments:payload;
+  if(!Array.isArray(data)) return {error:"Unexpected "+area+" data response."};
   const safe=data.map(row=>Object.fromEntries(fields[area].filter(k=>row[k]!=null).map(k=>[k,typeof row[k]==="number"?row[k]:String(row[k]).slice(0,150)])));
   const q=String(search).trim().toLowerCase(), s=String(stage).trim().toLowerCase();
   const matches=safe.filter(r=>(!q||String(r.business_name||r.name||"").toLowerCase().includes(q))&&(!s||String(r.stage||r.status||"").toLowerCase()===s));

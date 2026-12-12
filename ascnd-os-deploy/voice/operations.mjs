@@ -3,8 +3,10 @@ const ids={start:"start-brand",connect:"connect-digital",intelligence:"intellige
 export const prices=Object.freeze(Object.fromEntries(Object.entries(ids).map(([k,id])=>[k,catalog.byId[id].value])));
 export const stages=["NEW","REVIEW","CONTACTED","DISCOVERY","FOLLOW-UP","PROPOSAL","WON","LOST","CLOSED"];
 const closed=r=>["WON","LOST","CLOSED"].includes(String(r.stage).toUpperCase());
-export const localDate=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-export function localClock(now=new Date(),timeZone=Intl.DateTimeFormat().resolvedOptions().timeZone){
+// ASCND owner workspace operates in San Antonio, Texas. Dates must follow Central time.
+export const businessTimeZone="America/Chicago";
+export const localDate=()=>localClock().date;
+export function localClock(now=new Date(),timeZone=businessTimeZone){
  const dateParts=new Intl.DateTimeFormat("en-US",{timeZone,year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(now);
  const part=key=>dateParts.find(p=>p.type===key).value;
  return {date:part("year")+"-"+part("month")+"-"+part("day"),localTime:new Intl.DateTimeFormat("en-US",{timeZone,weekday:"long",year:"numeric",month:"long",day:"numeric",hour:"numeric",minute:"2-digit",timeZoneName:"short"}).format(now),timeZone,utc:now.toISOString(),source:"Owner device clock"};

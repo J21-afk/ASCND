@@ -19,7 +19,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.match(el("hint").textContent,/wake word not recognized/);assert.equal(requests.length,0);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"a scent, are you there?"},{transcript:"ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"ASCND, are you there?");assert.equal(el("panel").hidden,false);
- const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[0],/Trusted current date and time/);
+ const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[0],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
  failData=true;
  const failed=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.match(failed.error,/HTTP 503/);assert.ok(failed.clock.localTime);assert.match(el("log").textContent,/HTTP 503/);
  const count=requests.length;const clock=JSON.parse(await sdk.clientTools.get_business_data({area:"clock"}));assert.ok(clock.clock.date);assert.equal(requests.length,count);failData=false;
@@ -51,4 +51,11 @@ test("local clock uses the requested time zone even across UTC date boundary",as
  const {localClock}=await import("../voice/operations.mjs");
  const clock=localClock(new Date("2026-12-12T02:28:00Z"),"America/Chicago");
  assert.equal(clock.date,"2026-12-11");assert.match(clock.localTime,/Friday, December 11, 2026.*8:28 PM CST/);
+});
+
+test("voice reads wrapped assessment endpoint correctly and omits contact details",async()=>{
+ const {readBusiness}=await import("../voice/ascnd-voice-data.mjs");
+ const result=await readBusiness(async()=>({ok:true,json:async()=>({success:true,assessments:[{business_name:"Test",status:"NEW",contact_email:"private@example.test",created_at:"2026-12-11"}]})}),{area:"assessments"});
+ assert.equal(result.total,1);assert.equal(result.records[0].business_name,"Test");assert.equal(result.records[0].contact_email,undefined);
+ const bad=await readBusiness(async()=>({ok:true,json:async()=>({success:false,assessments:[]})}),{area:"assessments"});assert.match(bad.error,/Unexpected assessments/);
 });

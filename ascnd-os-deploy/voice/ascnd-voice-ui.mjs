@@ -93,7 +93,7 @@ async function startConversation(fromWake,command){
  if(!live)return JSON.stringify({error:"Live data sharing disabled. Ask the owner to enable it before starting another session."});
  const clock=localClock(), area=String(args?.area||"briefing").trim().toLowerCase();
  if(area==="clock")return JSON.stringify({clock});
- const fail=reason=>{log("Business lookup: "+reason);return JSON.stringify({error:reason,area,clock});};
+ const fail=reason=>{log("Business lookup ("+area+"): "+reason);return JSON.stringify({error:reason,area,clock});};
  try{
  let result;
  if(area==="briefing")result=await getBrief();
@@ -125,7 +125,7 @@ async function startConversation(fromWake,command){
 }
 window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
-function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
+function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time for ASCND’s Central-time business workspace from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};
  const res=await window.fetch(url,opts);if(!res.ok){const data=await res.json().catch(()=>({}));throw Object.assign(Error(data.error||data.message||"Request failed."),{status:res.status});}return await res.json();
@@ -189,6 +189,6 @@ async function handleAction(args,id){
  let voice=voiceAllowed&&!(action==="stage"&&["WON","LOST","CLOSED"].includes(body.stage));
  const details=gate.prepare({action,url,body},summary,id,voice,lastEvent);voice=!!details.confirmation;
  showPanel(true);displayPending(details,id,voice);
- return {pending:true,...details,detail:voice?"Say the summary verbatim, optionally preceded by “Certainly, Julian.” End with “Shall I proceed?” Wait for a separate explicit reply such as “Yes, proceed” or “Go ahead”, then call business_action with action confirm. Never claim success before the tool result.":"Read the exact summary and ask the owner to click Approve action. No change yet."};
+ return {pending:true,...details,detail:voice?"Say the summary verbatim, optionally preceded by “Certainly, sir.” End with “Shall I proceed?” Wait for a separate explicit reply such as “Yes, proceed” or “Go ahead”, then call business_action with action confirm. Never claim success before the tool result.":"Read the exact summary and ask the owner to click Approve action. No change yet."};
  }catch(e){return {error:e.message||"Operation unavailable. Check OS before retrying."};}finally{actionBusy=false;}
 }
