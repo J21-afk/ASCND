@@ -135,7 +135,7 @@ window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
 function sendGreetingContext(s,message){try{
  const intent=greetingText(message);
- const examples=/there|available|online|hear me/.test(intent)?"For you, sir, always. / I'm here, sir.":/^good (?:morning|afternoon|evening)$/.test(intent)?"Return the matching greeting, using Mr. Laguna or sir.":/^(?:thanks|thank you)$/.test(intent)?"Of course, sir.": "Yes, sir? / At your service, sir. / Ready, sir.";
+ const examples=/there|available|online|hear me/.test(intent)?"For you, sir, always. / I'm here, sir.":/^good (?:morning|afternoon|evening)$/.test(intent)?"Return the matching greeting, using Mr. Laguna or sir.":/^(?:thanks|thank you)$/.test(intent)?"Of course, sir.":/^(?:what s up|what is up|how are you|how s it going|how is it going|how are things|what s happening|what is happening)$/.test(intent)?"Ready when you are, sir. / All set, sir.": "Yes, sir? / At your service, sir. / Ready, sir.";
  s?.sendContextualUpdate("Your personal name is JARVIS. The owner is only checking availability or greeting you. Give one short context-appropriate acknowledgment. Examples: "+examples+" Do not volunteer time, operational data, or follow-up offers. Wait for a genuine question or command.");
  }catch{}}
 

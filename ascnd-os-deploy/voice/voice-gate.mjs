@@ -29,7 +29,7 @@ export function greetingText(message){
  const canonical=wakeCommand(message)?.command||String(message??"");
  return normalize(canonical).replace(/\bhey (?:ascnd|jarvis)\b/g,"").replace(/\bjarvis\b/g,"").trim();
 }
-export function availabilityOnly(message){return /^(?:|hi|hello|good morning|good afternoon|good evening|you there|are you there|are you available|you available|are you online|you online|can you hear me|hello james|thank you|thanks)$/.test(greetingText(message));
+export function availabilityOnly(message){return /^(?:|hi|hello|good morning|good afternoon|good evening|you there|are you there|are you available|you available|are you online|you online|can you hear me|hello james|what s up|what is up|how are you|how s it going|how is it going|how are things|what s happening|what is happening|thank you|thanks)$/.test(greetingText(message));
 }
 export function makeGate({now=()=>Date.now(),ttl=30000}={}){
  let pending=null;

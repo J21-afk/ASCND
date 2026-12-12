@@ -86,4 +86,5 @@ test("JARVIS is an additional intentional wake name, with contextual greeting cl
  assert.equal(availabilityOnly("Hey Jarvis"),true);assert.equal(greetingText("Hey Jarvis"),"");
  assert.equal(availabilityOnly("Jarvis, you there?"),true);assert.equal(greetingText("Jarvis, you there?"),"you there");
  assert.equal(availabilityOnly("Jarvis, create an opportunity"),false);
+ assert.equal(availabilityOnly("JARVIS, what's up?"),true);assert.equal(availabilityOnly("Hey JARVIS, how's it going?"),true);assert.equal(availabilityOnly("JARVIS, what's up with our pipeline?"),false);
 });
