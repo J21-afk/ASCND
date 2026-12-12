@@ -14,7 +14,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  const source=fs.readFileSync(path.join(__dirname,"../voice/ascnd-voice-ui.mjs"),"utf8").replace('import { Conversation } from "@elevenlabs/client";','const Conversation=globalThis.testConversation;').replace(/from "(\.\/[^"]+)"/g,(_,f)=>'from "'+pathToFileURL(path.resolve(__dirname,"../voice",f)).href+'"');
  await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
  const el=id=>w.document.getElementById("av-"+id);
- assert.match(el("log").textContent,/Good to have you back, sir/);assert.doesNotMatch(el("log").textContent,/include ASCND/);assert.ok(el("start").closest("details"));assert.equal(el("real"),null);assert.equal(el("voice-approval"),null);assert.equal(el("check"),null);assert.equal(recognizer,undefined);
+ assert.match(el("log").textContent,/Good to have you back, sir/);assert.doesNotMatch(el("log").textContent,/include ASCND/);assert.ok(el("start").closest("details"));assert.ok(el("setup").closest("details"));assert.equal(el("real"),null);assert.equal(el("voice-approval"),null);assert.equal(el("check"),null);assert.equal(recognizer,undefined);
  w.document.body.classList.remove("os-auth-locked");await ready();runShort();assert.equal(el("status").textContent,"Standby");assert.equal(recognizer.processLocally,true);assert.equal(confirmCount,0);assert.equal(requests.length,0);assert.equal(el("start").hidden,false);assert.equal(el("browser-arm").disabled,false);
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.match(el("hint").textContent,/wake word not recognized/);assert.equal(requests.length,0);
@@ -35,6 +35,11 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  w.document.body.classList.remove("os-auth-locked");await ready();assert.equal(el("status").textContent,"Setup required");assert.equal(confirmCount,0);
  el("arm").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");assert.equal(confirmCount,1);assert.equal(w.localStorage.getItem("ascnd-james-listening-v1"),"browser");
  w.document.body.classList.add("os-auth-locked");await ready();w.document.body.classList.remove("os-auth-locked");await ready();runShort();assert.equal(el("status").textContent,"Standby");assert.equal(confirmCount,1);
+ // Network errors retry automatically; no ugly setup prompt, and no additional consent.
+ const beforeNetwork=requests.length;
+ recognizer.onerror({error:"network"});assert.equal(el("status").textContent,"Reconnecting…");assert.equal(el("hint").textContent,"Restoring voice standby");assert.equal(el("arm").hidden,true);assert.equal(requests.length,beforeNetwork);
+ const retry=[...timers].find(([_,v])=>v.delay===2000);assert.ok(retry);timers.delete(retry[0]);retry[1].fn();assert.equal(el("status").textContent,"Standby");assert.equal(confirmCount,1);
+ recognizer.onerror({error:"network"});const retry2=[...timers].find(([_,v])=>v.delay===4000);assert.ok(retry2);el("disarm").click();await ready();assert.equal(el("status").textContent,"Paused");assert.equal(timers.has(retry2[0]),false);el("disarm").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // Manual talk remains available while waiting for the wake phrase.
  el("start").click();await ready();assert.equal(el("status").textContent,"Listening");assert.equal(el("stop").hidden,false);el("stop").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // A stalled speech-recognition stop still initiates exactly one connection.
