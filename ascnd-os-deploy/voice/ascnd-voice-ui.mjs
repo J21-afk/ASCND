@@ -15,7 +15,7 @@ let currentStatus="Starting…",setupReason="";
 const preferenceKey="ascnd-james-listening-v1";
 const getPreference=()=>{try{return localStorage.getItem(preferenceKey)||"local";}catch{return "local";}};
 const setPreference=v=>{try{localStorage.setItem(preferenceKey,v);}catch{}};
-const status=s=>{currentStatus=s;$("status").textContent=s;$("launch-status").textContent=s==="Standby"?"Ready · Say ASCND":s;root.dataset.status=s==="Standby"?"ready":s==="Listening"||s==="Speaking"?"active":s==="Awaiting confirmation"?"approval":"idle";$("hint").textContent=s==="Standby"?"Say “ASCND”":s==="Listening"?"Listening to you":s==="Speaking"?"James is speaking":s==="Paused"?"Microphone paused":s==="Setup required"?"Wake detection needs one-time setup":s;syncStandby();};
+const status=s=>{currentStatus=s;$("status").textContent=s;$("launch-status").textContent=s==="Standby"?"Ready · Say Hey ASCND":s;root.dataset.status=s==="Standby"?"ready":s==="Listening"||s==="Speaking"?"active":s==="Awaiting confirmation"?"approval":"idle";$("hint").textContent=s==="Standby"?"Say “Hey ASCND”":s==="Listening"?"Listening to you":s==="Speaking"?"James is speaking":s==="Paused"?"Microphone paused":s==="Setup required"?"Wake detection needs one-time setup":s;syncStandby();};
 function showPanel(open){$("panel").hidden=!open;$("launch").setAttribute("aria-expanded",String(open));}
 function addMessage(role,message){if(!String(message||"").trim())return;const welcome=$("log").querySelector(".av-welcome");welcome?.remove();const item=document.createElement("div");item.className="av-message av-"+role;const label=document.createElement("span");label.className="av-message-label";label.textContent=role==="user"?"You":role==="agent"?"James":"System";const bubble=document.createElement("p");bubble.textContent=String(message);item.append(label,bubble);$("log").append(item);while($("log").children.length>60)$("log").firstChild.remove();$("log").scrollTop=$("log").scrollHeight;}
 function log(s){addMessage("system",s);}
@@ -34,7 +34,7 @@ function startRecognition(){
  const r=new R();if(standby==="local"){if(!("processLocally" in r)){setupRequired("Local wake detection is not supported here. Enable browser wake detection in Privacy & listening.");return;}r.processLocally=true;}
  r.lang="en-US";r.continuous=true;r.interimResults=false;r.maxAlternatives=3;recognition=r;let command=null,failed=false;
  r.onstart=()=>{if(recognition===r)status("Standby");};
- r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for ASCND";};
+ r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for Hey ASCND";};
  r.onresult=e=>{if(recognition!==r||command!==null)return;for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
  const alternatives=Array.from(e.results[i]);const w=alternatives.map(a=>wakeCommand(a.transcript)).find(Boolean);
  if(w){command=w.command;status("Waking…");

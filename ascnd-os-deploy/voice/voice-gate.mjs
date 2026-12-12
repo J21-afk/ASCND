@@ -4,8 +4,8 @@ const explicitApprovals=new Set(["yes proceed","yes please proceed","please proc
 export function wakeCommand(s){
  const command=String(s??"").trim();
  // Speech recognizers often render the spoken brand as "ascend" or spelled initials.
- // Match a complete word or acronym anywhere, never a substring (e.g. "ascended").
- const wake=/(?:^|[^\p{L}\p{N}])(?:ascnd|ascend|a[\s-]+send|a[\s.-]+s[\s.-]+c[\s.-]+n[\s.-]+d)(?=$|[^\p{L}\p{N}])/iu;
+ // Require the full intentional wake phrase; the brand name alone is not a trigger.
+ const wake=/(?:^|[^\p{L}\p{N}])hey[\s,.-]+(?:ascnd|ascend|a[\s-]+send|a[\s.-]+s[\s.-]+c[\s.-]+n[\s.-]+d)(?=$|[^\p{L}\p{N}])/iu;
  return wake.test(command)?{command}:null;
 }
 export function makeGate({now=()=>Date.now(),ttl=30000}={}){

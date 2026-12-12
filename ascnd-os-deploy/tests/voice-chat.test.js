@@ -18,7 +18,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  w.document.body.classList.remove("os-auth-locked");await ready();runShort();assert.equal(el("status").textContent,"Standby");assert.equal(recognizer.processLocally,true);assert.equal(confirmCount,0);assert.equal(requests.length,0);assert.equal(el("start").hidden,false);assert.equal(el("browser-arm").disabled,false);
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.match(el("hint").textContent,/wake word not recognized/);assert.equal(requests.length,0);
- recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"a scent, are you there?"},{transcript:"ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"ASCND, are you there?");assert.equal(el("panel").hidden,false);
+ recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey, a scent, are you there?"},{transcript:"Hey ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(el("panel").hidden,false);
  const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[0],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
  failData=true;
  const failed=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.match(failed.error,/HTTP 503/);assert.ok(failed.clock.localTime);assert.match(el("log").textContent,/HTTP 503/);
@@ -38,14 +38,14 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  // Manual talk remains available while waiting for the wake phrase.
  el("start").click();await ready();assert.equal(el("status").textContent,"Listening");assert.equal(el("stop").hidden,false);el("stop").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // A stalled speech-recognition stop still initiates exactly one connection.
- const before=requests.filter(x=>x==="/api/voice/session").length;recognizer.stop=()=>{};recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"a send, are you there?"}],{isFinal:true})]});runShort();await ready();assert.equal(sent,"a send, are you there?");assert.equal(requests.filter(x=>x==="/api/voice/session").length,before+1);
+ const before=requests.filter(x=>x==="/api/voice/session").length;recognizer.stop=()=>{};recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey a send, are you there?"}],{isFinal:true})]});runShort();await ready();assert.equal(sent,"Hey a send, are you there?");assert.equal(requests.filter(x=>x==="/api/voice/session").length,before+1);
  }finally{for(const [k,d] of Object.entries(originals)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}dom.window.close();}
 });
 
-test("wake word is recognized anywhere as a complete word, including spoken transcription",async()=>{
+test("wake requires the complete Hey ASCND phrase, including spoken transcriptions",async()=>{
  const {wakeCommand}=await import("../voice/voice-gate.mjs");
- for(const s of ["ASCND","ASCND, are you there?","Hey ASCND, brief me","Are you there, ASCND?","What is my schedule, ascend","Can you help A S C N D?","ASCND what's going on?","Good morning, Ascend.","A send, are you there?"]){assert.equal(wakeCommand(s)?.command,s);}
- for(const s of ["ascending","descend","ascended","Ascnd123","the word ascndish","just talking",""])assert.equal(wakeCommand(s),null);
+ for(const s of ["Hey ASCND","Hey ASCND, are you there?","Hey ASCND, brief me","Are you there, hey ASCND?","Hey ascend what's my schedule","Hey A S C N D?","Hey a send, are you there?","Hey, Ascend."]){assert.equal(wakeCommand(s)?.command,s);}
+ for(const s of ["ASCND","Ascend","a send","ASCND, are you there?","hey ascending","hey descend","hey ascended","hey Ascnd123","the word ascndish","just talking",""]){assert.equal(wakeCommand(s),null);}
 });
 test("local clock uses the requested time zone even across UTC date boundary",async()=>{
  const {localClock}=await import("../voice/operations.mjs");
