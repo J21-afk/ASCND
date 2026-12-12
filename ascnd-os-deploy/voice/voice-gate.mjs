@@ -3,10 +3,29 @@ export const approvalQuestion="Shall I proceed?";
 const explicitApprovals=new Set(["yes proceed","yes please proceed","please proceed","go ahead","yes go ahead","yes please go ahead","please go ahead","yes james proceed","james proceed","that s correct proceed","that is correct proceed","proceed"]);
 export function wakeCommand(s){
  const command=String(s??"").trim();
- // Speech recognizers often render the spoken brand as "ascend" or spelled initials.
- // Require the full intentional wake phrase; the brand name alone is not a trigger.
- const wake=/(?:^|[^\p{L}\p{N}])hey[\s,.-]+(?:ascnd|ascend|a[\s-]+send|a[\s.-]+s[\s.-]+c[\s.-]+n[\s.-]+d)(?=$|[^\p{L}\p{N}])/iu;
- return wake.test(command)?{command}:null;
+ // Accept close phonetic transcriptions only when preceded by the intentional "Hey".
+ const wake=/(^|[^\p{L}\p{N}])hey[\s,.-]+(?:ascnd|ascend|ascent|a[\s-]+(?:send|scent|cent)|as[\s-]+end|a[\s.-]+s[\s.-]+c[\s.-]+n[\s.-]+d)(?=$|[^\p{L}\p{N}])/iu;
+ return wake.test(command)?{command:command.replace(wake,(_match,prefix)=>prefix+"Hey ASCND")}:null;
+}
+export function makeWakeDetector({now=()=>Date.now(),splitWindow=2400}={}){
+ let heyAt=null;
+ return transcripts=>{
+  const words=transcripts.map(s=>String(s??"").trim()).filter(Boolean);
+  const direct=words.map(wakeCommand).find(Boolean);
+  if(direct){heyAt=null;return direct;}
+  const previous=heyAt;heyAt=null;
+  if(previous!==null&&now()-previous<=splitWindow){
+   const joined=words.map(s=>wakeCommand("Hey "+s)).find(Boolean);
+   if(joined)return joined;
+  }
+  if(words.some(s=>normalize(s)==="hey"))heyAt=now();
+  return null;
+ };
+}
+export function availabilityOnly(message){
+ const canonical=wakeCommand(message)?.command||String(message??"");
+ const n=normalize(canonical).replace(/\bhey ascnd\b/g,"").trim();
+ return /^(?:|hi|hello|good morning|good afternoon|good evening|you there|are you there|are you available|you available|are you online|you online|can you hear me|hello james|thank you|thanks)$/.test(n);
 }
 export function makeGate({now=()=>Date.now(),ttl=30000}={}){
  let pending=null;

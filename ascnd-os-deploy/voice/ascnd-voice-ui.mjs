@@ -1,4 +1,4 @@
-import {makeGate,wakeCommand,normalize} from "./voice-gate.mjs";
+import {makeGate,makeWakeDetector,availabilityOnly,normalize} from "./voice-gate.mjs";
 import { Conversation } from "@elevenlabs/client";
 import {prices, stages, localDate, localClock, createPayload, brief, exactMatch} from "./operations.mjs";
 import { readBusiness } from "./ascnd-voice-data.mjs";
@@ -32,16 +32,16 @@ function startRecognition(){
  if(!standby||busy||session||closing||recognition||!signedIn())return;
  const R=window.SpeechRecognition||window.webkitSpeechRecognition;if(!R){setupRequired("This browser does not support wake detection. You can still talk to James manually.");return;}
  const r=new R();if(standby==="local"){if(!("processLocally" in r)){setupRequired("Local wake detection is not supported here. Enable browser wake detection in Privacy & listening.");return;}r.processLocally=true;}
- r.lang="en-US";r.continuous=true;r.interimResults=false;r.maxAlternatives=3;recognition=r;let command=null,failed=false;
+ r.lang="en-US";r.continuous=true;r.interimResults=false;r.maxAlternatives=3;recognition=r;let command=null,failed=false;const detectWake=makeWakeDetector();
  r.onstart=()=>{if(recognition===r)status("Standby");};
  r.onspeechstart=()=>{if(recognition===r&&command===null)$("hint").textContent="Speech detected · waiting for Hey ASCND";};
  r.onresult=e=>{if(recognition!==r||command!==null)return;networkRetries=0;setupReason="";for(let i=e.resultIndex;i<e.results.length;i++){if(!e.results[i].isFinal)continue;
- const alternatives=Array.from(e.results[i]);const w=alternatives.map(a=>wakeCommand(a.transcript)).find(Boolean);
+ const alternatives=Array.from(e.results[i]);const w=detectWake(alternatives.map(a=>a.transcript));
  if(w){command=w.command;status("Waking…");
  // Some recognition engines never emit end after stop(). Release the mic and continue once.
  wakeTimer=setTimeout(()=>{if(recognition===r){haltRecognition();void startConversation(true,command);}},1500);
  try{r.stop();}catch{haltRecognition();void startConversation(true,command);}break;}
- $("hint").textContent="Speech heard · wake word not recognized";}};
+ $("hint").textContent="Standing by";}};
  r.onerror=e=>{if(recognition!==r)return;if(["no-speech","aborted"].includes(e.error))return;failed=true;
  if(e.error==="network"&&standby&&command===null){
   haltRecognition();networkRetries++;setupReason="The speech recognition service is temporarily unavailable. Retrying automatically. Manual backup remains available.";
@@ -89,6 +89,7 @@ async function startConversation(fromWake,command){
  if(busy||session||closing||!signedIn())return;
  if(getPreference()==="paused")return;
  haltRecognition();showPanel(true);
+ let greetingOnly=fromWake&&availabilityOnly(command);
  const id=++generation;busy=true;live=true;voiceAllowed=true;lastEvent=-1;lastUserEvent=-1;status("Connecting…");
  try {
  const res=await fetch("/api/voice/session",{method:"POST"});const json=await res.json();if(!res.ok)throw Error(json.error||"Session unavailable.");
@@ -97,6 +98,7 @@ async function startConversation(fromWake,command){
  clientTools:{get_business_data:async args=>{
  if(id!==generation||!signedIn())return JSON.stringify({error:"Session ended."});
  if(!live)return JSON.stringify({error:"Live data sharing disabled. Ask the owner to enable it before starting another session."});
+ if(greetingOnly)return JSON.stringify({skipped:true,reason:"The owner only greeted you or checked availability. Reply with one brief acknowledgment. Do not mention time, business figures, or offer a briefing."});
  const clock=localClock(), area=String(args?.area||"briefing").trim().toLowerCase();
  if(area==="clock")return JSON.stringify({clock});
  const fail=reason=>{log("Business lookup ("+area+"): "+reason);return JSON.stringify({error:reason,area,clock});};
@@ -115,7 +117,7 @@ async function startConversation(fromWake,command){
  onMessage:msg=>{
  if(id!==generation)return;const {message,source,event_id}=msg;addMessage(source==="user"?"user":"agent",message);if(!Number.isFinite(event_id))return;
  lastEvent=Math.max(lastEvent,event_id);
- if(source==="user"){sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
+ if(source==="user"){greetingOnly=availabilityOnly(message);if(greetingOnly)sendGreetingContext(session);else sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
  if(["james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
  if(["cancel","cancel that","cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
  if(gate.current()){if(gate.transcript(message,event_id,id)){status("Confirmation received");}else if(!gate.current()){clearPending();status("Listening");}}
@@ -125,12 +127,13 @@ async function startConversation(fromWake,command){
  onError:()=>{if(id===generation){log("Voice connection error.");void stop();}}
  });
  if(id!==generation){await s.endSession();return;}session=s;busy=false;syncStandby();timer=setTimeout(()=>void stop(),10*60*1000);idle();
- sendClock(s);
+ if(greetingOnly)sendGreetingContext(s);else sendClock(s);
  if(command){s.sendUserMessage(command);addMessage("user",command);}
  }catch(e){if(id===generation){reset();status("Offline");log(e.message||"Connection failed.");scheduleRecognition(1500);}}
 }
 window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
+function sendGreetingContext(s){try{s?.sendContextualUpdate("The owner is only checking availability or greeting you. Give one short acknowledgment, such as ‘For you, sir, always.’ Do not volunteer time, operational data, or follow-up offers. Wait for a genuine question or command.");}catch{}}
 function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time for ASCND’s Central-time business workspace from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};

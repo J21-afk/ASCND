@@ -17,13 +17,15 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  assert.match(el("log").textContent,/Good to have you back, sir/);assert.doesNotMatch(el("log").textContent,/include ASCND/);assert.ok(el("start").closest("details"));assert.ok(el("setup").closest("details"));assert.equal(el("real"),null);assert.equal(el("voice-approval"),null);assert.equal(el("check"),null);assert.equal(recognizer,undefined);
  w.document.body.classList.remove("os-auth-locked");await ready();runShort();assert.equal(el("status").textContent,"Standby");assert.equal(recognizer.processLocally,true);assert.equal(confirmCount,0);assert.equal(requests.length,0);assert.equal(el("start").hidden,false);assert.equal(el("browser-arm").disabled,false);
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
- recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.match(el("hint").textContent,/wake word not recognized/);assert.equal(requests.length,0);
+ recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.equal(el("hint").textContent,"Standing by");assert.equal(requests.length,0);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey, a scent, are you there?"},{transcript:"Hey ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(el("panel").hidden,false);
- const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[0],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
+ const wakeCount=requests.length;const skipped=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(skipped.skipped,true);assert.equal(requests.length,wakeCount);assert.match(contexts[0],/only checking availability/);
+ sdk.onMessage({source:"user",message:"Give me a briefing",event_id:1});
+ const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[1],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
  failData=true;
  const failed=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.match(failed.error,/HTTP 503/);assert.ok(failed.clock.localTime);assert.match(el("log").textContent,/HTTP 503/);
  const count=requests.length;const clock=JSON.parse(await sdk.clientTools.get_business_data({area:"clock"}));assert.ok(clock.clock.date);assert.equal(requests.length,count);failData=false;
- sdk.onMessage({source:"ai",message:"For you, Julian, always.",event_id:1});assert.match(el("log").textContent,/ASCND, are you there/);assert.match(el("log").textContent,/For you, Julian, always/);assert.equal(el("log").querySelectorAll(".av-user").length,1);
+ sdk.onMessage({source:"ai",message:"For you, Julian, always.",event_id:1});assert.match(el("log").textContent,/ASCND, are you there/);assert.match(el("log").textContent,/For you, Julian, always/);assert.equal(el("log").querySelectorAll(".av-user").length,2);
  sdk.onMessage({source:"user",message:"Move Test Plumbing to follow-up",event_id:2});const p=JSON.parse(await sdk.clientTools.business_action({action:"stage",business:"Test Plumbing",stage:"FOLLOW-UP"}));assert.equal(p.pending,true);assert.equal(requests.filter(x=>x==="/api/voice/operation").length,0);assert.equal(el("approval").hidden,false);
  sdk.onMessage({source:"user",message:"cancel that action",event_id:3});assert.equal(el("approval").hidden,true);
  sdk.onMessage({source:"user",message:"James go on standby",event_id:4});await ready();runShort();assert.equal(closed,1);assert.equal(el("status").textContent,"Standby");
@@ -43,14 +45,18 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  // Manual talk remains available while waiting for the wake phrase.
  el("start").click();await ready();assert.equal(el("status").textContent,"Listening");assert.equal(el("stop").hidden,false);el("stop").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // A stalled speech-recognition stop still initiates exactly one connection.
- const before=requests.filter(x=>x==="/api/voice/session").length;recognizer.stop=()=>{};recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey a send, are you there?"}],{isFinal:true})]});runShort();await ready();assert.equal(sent,"Hey a send, are you there?");assert.equal(requests.filter(x=>x==="/api/voice/session").length,before+1);
+ const before=requests.filter(x=>x==="/api/voice/session").length;recognizer.stop=()=>{};recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey a send, are you there?"}],{isFinal:true})]});runShort();await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(requests.filter(x=>x==="/api/voice/session").length,before+1);
  }finally{for(const [k,d] of Object.entries(originals)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}dom.window.close();}
 });
 
 test("wake requires the complete Hey ASCND phrase, including spoken transcriptions",async()=>{
- const {wakeCommand}=await import("../voice/voice-gate.mjs");
- for(const s of ["Hey ASCND","Hey ASCND, are you there?","Hey ASCND, brief me","Are you there, hey ASCND?","Hey ascend what's my schedule","Hey A S C N D?","Hey a send, are you there?","Hey, Ascend."]){assert.equal(wakeCommand(s)?.command,s);}
- for(const s of ["ASCND","Ascend","a send","ASCND, are you there?","hey ascending","hey descend","hey ascended","hey Ascnd123","the word ascndish","just talking",""]){assert.equal(wakeCommand(s),null);}
+ const {wakeCommand,makeWakeDetector}=await import("../voice/voice-gate.mjs");
+ for(const s of ["Hey ASCND","Hey ASCND, are you there?","Hey ASCND, brief me","Are you there, hey ASCND?","Hey ascend what's my schedule","Hey A S C N D?","Hey a send, are you there?","Hey, Ascend.","Hey ascent","Hey a scent","Hey a cent","Hey as end"]){assert.match(wakeCommand(s)?.command,/Hey ASCND/);}
+ for(const s of ["ASCND","Ascend","a send","ASCND, are you there?","hey ascending","hey descend","hey ascended","hey Ascnd123","ascent","a scent","hey James","the word ascndish","just talking",""]){assert.equal(wakeCommand(s),null);}
+ let ms=1000;const detect=makeWakeDetector({now:()=>ms});
+ assert.equal(detect(["Hey"]),null);ms+=500;assert.equal(detect(["ascent, what time is it?"])?.command,"Hey ASCND, what time is it?");
+ assert.equal(detect(["Hey"]),null);ms+=3000;assert.equal(detect(["ascend"]),null);
+ assert.equal(detect(["Hey"]),null);assert.equal(detect(["who are you"]),null);assert.equal(detect(["ascent"]),null);
 });
 test("local clock uses the requested time zone even across UTC date boundary",async()=>{
  const {localClock}=await import("../voice/operations.mjs");
@@ -63,4 +69,10 @@ test("voice reads wrapped assessment endpoint correctly and omits contact detail
  const result=await readBusiness(async()=>({ok:true,json:async()=>({success:true,assessments:[{business_name:"Test",status:"NEW",contact_email:"private@example.test",created_at:"2026-12-11"}]})}),{area:"assessments"});
  assert.equal(result.total,1);assert.equal(result.records[0].business_name,"Test");assert.equal(result.records[0].contact_email,undefined);
  const bad=await readBusiness(async()=>({ok:true,json:async()=>({success:false,assessments:[]})}),{area:"assessments"});assert.match(bad.error,/Unexpected assessments/);
+});
+
+test("bare availability checks are distinguished from requests",async()=>{
+ const {availabilityOnly}=await import("../voice/voice-gate.mjs");
+ for(const s of ["Hey, ASCND, you there?","Hey ASCND","Hey Ascend, are you available?","Hey ASCND, good morning","thanks"])assert.equal(availabilityOnly(s),true);
+ for(const s of ["Hey ASCND, give me a briefing","Hey ASCND, what time is it?","How many opportunities?","Hey ASCND, create an opportunity"])assert.equal(availabilityOnly(s),false);
 });
