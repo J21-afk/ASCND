@@ -1,4 +1,4 @@
-import {makeGate,makeWakeDetector,availabilityOnly,greetingText,normalize} from "./voice-gate.mjs";
+import {makeGate,makeWakeDetector,readIntent,normalize} from "./voice-gate.mjs";
 import { Conversation } from "@elevenlabs/client";
 import {prices, stages, localDate, localClock, createPayload, brief, exactMatch} from "./operations.mjs";
 import { readBusiness } from "./ascnd-voice-data.mjs";
@@ -89,7 +89,7 @@ async function startConversation(fromWake,command){
  if(busy||session||closing||!signedIn())return;
  if(getPreference()==="paused")return;
  haltRecognition();showPanel(true);
- let greetingOnly=fromWake&&availabilityOnly(command);
+ let intent=fromWake?readIntent(command):"none";
  const id=++generation;busy=true;live=true;voiceAllowed=true;lastEvent=-1;lastUserEvent=-1;status("Connecting…");
  try {
  const res=await fetch("/api/voice/session",{method:"POST"});const json=await res.json();if(!res.ok)throw Error(json.error||"Session unavailable.");
@@ -98,8 +98,9 @@ async function startConversation(fromWake,command){
  clientTools:{get_business_data:async args=>{
  if(id!==generation||!signedIn())return JSON.stringify({error:"Session ended."});
  if(!live)return JSON.stringify({error:"Live data sharing disabled. Ask the owner to enable it before starting another session."});
- if(greetingOnly)return JSON.stringify({skipped:true,reason:"The owner only greeted you or checked availability. Reply with one brief acknowledgment. Do not mention time, business figures, or offer a briefing."});
- const clock=localClock(), area=String(args?.area||"briefing").trim().toLowerCase();
+ const area=String(args?.area||"briefing").trim().toLowerCase();
+ if(intent!=="business"&&!(intent==="clock"&&area==="clock"))return JSON.stringify({skipped:true,reason:"No live-data request in the current owner turn. Respond naturally to what was said; do not report metrics, time or a lookup failure."});
+ const clock=localClock();
  if(area==="clock")return JSON.stringify({clock});
  const fail=reason=>{log("Business lookup ("+area+"): "+reason);return JSON.stringify({error:reason,area,clock});};
  try{
@@ -117,7 +118,7 @@ async function startConversation(fromWake,command){
  onMessage:msg=>{
  if(id!==generation)return;const {message,source,event_id}=msg;addMessage(source==="user"?"user":"agent",message);if(!Number.isFinite(event_id))return;
  lastEvent=Math.max(lastEvent,event_id);
- if(source==="user"){greetingOnly=availabilityOnly(message);if(greetingOnly)sendGreetingContext(session,message);else sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
+ if(source==="user"){intent=readIntent(message,intent==="business");if(intent==="clock")sendClock(session);lastUserEvent=Math.max(lastUserEvent,event_id);const n=normalize(message);
  if(["jarvis go on standby","hey jarvis go on standby","jarvis go to sleep","hey jarvis go to sleep","james go on standby","go on standby","hey ascnd go on standby","ascnd go on standby","ascend go on standby","james go to sleep","go to sleep"].includes(n)){clearPending();void stop();return;}
  if(["cancel","cancel that","cancel that action","jarvis cancel that action","james cancel that action","never mind","nevermind"].includes(n)){clearPending();return;}
  if(gate.current()){if(gate.transcript(message,event_id,id)){status("Confirmation received");}else if(!gate.current()){clearPending();status("Listening");}}
@@ -127,18 +128,15 @@ async function startConversation(fromWake,command){
  onError:()=>{if(id===generation){log("Voice connection error.");void stop();}}
  });
  if(id!==generation){await s.endSession();return;}session=s;busy=false;syncStandby();timer=setTimeout(()=>void stop(),10*60*1000);idle();
- if(greetingOnly)sendGreetingContext(s,command);else sendClock(s);
+ sendSessionContext(s);if(intent==="clock")sendClock(s);
  if(command){s.sendUserMessage(command);addMessage("user",command);}
  }catch(e){if(id===generation){reset();status("Offline");log(e.message||"Connection failed.");scheduleRecognition(1500);}}
 }
 window.addEventListener("pagehide",()=>{disarm();void stop({rearm:false});});
 document.addEventListener("click",e=>{if(e.target.closest(".ascnd-signout")){disarm();void stop({rearm:false});}},true);
-function sendGreetingContext(s,message){try{
- const intent=greetingText(message);
- const examples=/there|available|online|hear me/.test(intent)?"For you, sir, always. / I'm here, sir.":/^good (?:morning|afternoon|evening)$/.test(intent)?"Return the matching greeting, using Mr. Laguna or sir.":/^(?:thanks|thank you)$/.test(intent)?"Of course, sir.":/^(?:what s up|what is up|how are you|how s it going|how is it going|how are things|what s happening|what is happening)$/.test(intent)?"Ready when you are, sir. / All set, sir.": "Yes, sir? / At your service, sir. / Ready, sir.";
- s?.sendContextualUpdate("Your personal name is JARVIS. The owner is only checking availability or greeting you. Give one short context-appropriate acknowledgment. Examples: "+examples+" Do not volunteer time, operational data, or follow-up offers. Wait for a genuine question or command.");
+function sendSessionContext(s){try{
+ s?.sendContextualUpdate("Your personal name is JARVIS, not James. ASCND Assistant is the product. Speak naturally, intelligently and concisely. Respond once to the owner's latest words; if already greeted, do not greet again. Never initiate a briefing, clock announcement or business lookup without a request. No fixed greetings or scripted remarks. Address the owner as sir or Mr. Laguna only, and use titles sparingly. If the owner asks a question, answer directly. Wait quietly for the next turn.");
  }catch{}}
-
 function sendClock(s){try{s?.sendContextualUpdate("Trusted current date and time for ASCND’s Central-time business workspace from the owner's device: "+JSON.stringify(localClock())+". Use this for time/date questions, never guess. Current business facts still require get_business_data.");}catch{}}
 async function api(url,body){
  const opts=body===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)};

@@ -19,13 +19,13 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  recognizer.onspeechstart();assert.match(el("hint").textContent,/Speech detected/);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"hello there"}],{isFinal:true})]});assert.equal(el("hint").textContent,"Standing by");assert.equal(requests.length,0);
  recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey, a scent, are you there?"},{transcript:"Hey ASCND, are you there?"}],{isFinal:true})]});await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(el("panel").hidden,false);
- const wakeCount=requests.length;const skipped=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(skipped.skipped,true);assert.equal(requests.length,wakeCount);assert.match(contexts[0],/only checking availability/);assert.match(contexts[0],/For you, sir, always/);
+ const wakeCount=requests.length;const skipped=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(skipped.skipped,true);assert.equal(requests.length,wakeCount);assert.match(contexts[0],/Your personal name is JARVIS, not James/);assert.match(contexts[0],/Never initiate a briefing/);
  sdk.onMessage({source:"user",message:"Give me a briefing",event_id:1});
- const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.match(contexts[1],/Trusted current date and time/);assert.equal(result.clock.timeZone,"America/Chicago");
+ const result=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(result.openPipelineValue,799);assert.equal(result.clock.source,"Owner device clock");assert.equal(result.clock.timeZone,"America/Chicago");
  failData=true;
  const failed=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.match(failed.error,/HTTP 503/);assert.ok(failed.clock.localTime);assert.match(el("log").textContent,/HTTP 503/);
- const count=requests.length;const clock=JSON.parse(await sdk.clientTools.get_business_data({area:"clock"}));assert.ok(clock.clock.date);assert.equal(requests.length,count);failData=false;
- sdk.onMessage({source:"ai",message:"For you, Julian, always.",event_id:1});assert.match(el("log").textContent,/ASCND, are you there/);assert.match(el("log").textContent,/For you, Julian, always/);assert.equal(el("log").querySelectorAll(".av-user").length,2);
+ sdk.onMessage({source:"user",message:"What time is it?",event_id:1});assert.match(contexts.at(-1),/Trusted current date and time/);const count=requests.length;const deniedBrief=JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"}));assert.equal(deniedBrief.skipped,true);const clock=JSON.parse(await sdk.clientTools.get_business_data({area:"clock"}));assert.ok(clock.clock.date);assert.equal(requests.length,count);failData=false;
+ sdk.onMessage({source:"ai",message:"For you, Julian, always.",event_id:1});assert.match(el("log").textContent,/ASCND, are you there/);assert.match(el("log").textContent,/For you, Julian, always/);assert.equal(el("log").querySelectorAll(".av-user").length,3);
  sdk.onMessage({source:"user",message:"Move Test Plumbing to follow-up",event_id:2});const p=JSON.parse(await sdk.clientTools.business_action({action:"stage",business:"Test Plumbing",stage:"FOLLOW-UP"}));assert.equal(p.pending,true);assert.equal(requests.filter(x=>x==="/api/voice/operation").length,0);assert.equal(el("approval").hidden,false);
  sdk.onMessage({source:"user",message:"cancel that action",event_id:3});assert.equal(el("approval").hidden,true);
  sdk.onMessage({source:"user",message:"JARVIS go on standby",event_id:4});await ready();runShort();assert.equal(closed,1);assert.equal(el("status").textContent,"Standby");
@@ -43,7 +43,7 @@ test("clean chat starts local standby only after login; wakes, reads records, pa
  const retry=[...timers].find(([_,v])=>v.delay===2000);assert.ok(retry);timers.delete(retry[0]);retry[1].fn();assert.equal(el("status").textContent,"Standby");assert.equal(confirmCount,1);
  recognizer.onerror({error:"network"});const retry2=[...timers].find(([_,v])=>v.delay===4000);assert.ok(retry2);el("disarm").click();await ready();assert.equal(el("status").textContent,"Paused");assert.equal(timers.has(retry2[0]),false);el("disarm").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // Manual talk remains available while waiting for the wake phrase.
- el("start").click();await ready();assert.equal(el("status").textContent,"Listening");assert.equal(el("stop").hidden,false);el("stop").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
+ el("start").click();await ready();const initialCount=requests.length;assert.equal(JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"})).skipped,true);assert.equal(requests.length,initialCount);sdk.onMessage({source:"user",message:"What should I know about AI?",event_id:1});assert.equal(JSON.parse(await sdk.clientTools.get_business_data({area:"briefing"})).skipped,true);assert.equal(requests.length,initialCount);assert.equal(el("status").textContent,"Listening");assert.equal(el("stop").hidden,false);el("stop").click();await ready();runShort();assert.equal(el("status").textContent,"Standby");
  // A stalled speech-recognition stop still initiates exactly one connection.
  const before=requests.filter(x=>x==="/api/voice/session").length;recognizer.stop=()=>{};recognizer.onresult({resultIndex:0,results:[Object.assign([{transcript:"Hey a send, are you there?"}],{isFinal:true})]});runShort();await ready();assert.equal(sent,"Hey ASCND, are you there?");assert.equal(requests.filter(x=>x==="/api/voice/session").length,before+1);
  }finally{for(const [k,d] of Object.entries(originals)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}dom.window.close();}
@@ -87,4 +87,11 @@ test("JARVIS is an additional intentional wake name, with contextual greeting cl
  assert.equal(availabilityOnly("Jarvis, you there?"),true);assert.equal(greetingText("Jarvis, you there?"),"you there");
  assert.equal(availabilityOnly("Jarvis, create an opportunity"),false);
  assert.equal(availabilityOnly("JARVIS, what's up?"),true);assert.equal(availabilityOnly("Hey JARVIS, how's it going?"),true);assert.equal(availabilityOnly("JARVIS, what's up with our pipeline?"),false);
+});
+
+test("live data authorization follows business intent, not merely non-greeting speech",async()=>{
+ const {readIntent}=await import("../voice/voice-gate.mjs");
+ for(const s of ["","JARVIS, what's up?","How are you?","What do you think about AI?","Tell me a joke","Nice to meet you","Who are you?","Thank you"])assert.equal(readIntent(s),"none",s);
+ for(const s of ["JARVIS, what's up with our pipeline?","Give me a briefing","What jobs are on my schedule?","How many opportunities are open?","What should I know about my business?"])assert.equal(readIntent(s),"business",s);
+ assert.equal(readIntent("What time is it?"),"clock");assert.equal(readIntent("Which ones should we prioritize?",true),"business");assert.equal(readIntent("Which ones should we prioritize?",false),"none");assert.equal(readIntent("JARVIS, what's up?",true),"none");
 });
