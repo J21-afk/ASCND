@@ -11,7 +11,23 @@ dialog{border:0;background:#f4f7f8;color:#061529;border-radius:8px;width:min(780
 @media(max-width:1120px){.menu{display:block}nav{display:none}nav.open{display:flex;position:absolute;inset:100% 0 auto;background:#061529;padding:26px;flex-direction:column;gap:20px;max-height:80dvh;overflow:auto}}@media(max-width:650px){.faqbox form>div{flex-direction:column}.navlinks{gap:16px}.two>*{min-width:0}.brand{max-width:100%}footer{gap:18px}.panel{padding:21px}.ask .link{overflow-wrap:anywhere}}
 @media(min-width:680px){header .menu{display:none}header #nav,header #nav.open{display:flex;position:static;flex-direction:row;align-items:center;white-space:nowrap;gap:clamp(12px,1.9vw,34px);padding:0;background:transparent;overflow:visible;max-height:none}}
 @media(min-width:680px) and (max-width:970px){header{padding-inline:3vw}header #nav,header #nav.open{font-size:clamp(12px,1.6vw,14px);gap:1.65vw}header #nav .btn{font-size:inherit;padding:11px 1.5vw}header .brand{font-size:18px;gap:6px}header .brand img{width:35px;height:35px}header .brand small{font-size:8px;letter-spacing:4px}}
-footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-top:1px solid var(--line)}footer .brand{justify-self:start;width:auto}footer .legal{text-align:center;color:#bfd0df}footer .navlinks{justify-content:center;color:white;margin-top:6px;gap:20px}footer .ig{justify-self:end}@media(max-width:800px){footer{grid-template-columns:1fr;justify-items:center;gap:20px}footer .brand,footer .ig{justify-self:center}footer .navlinks{gap:8px 16px}}</style></head><body>
+footer{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;border-top:1px solid var(--line)}footer .brand{justify-self:start;width:auto}footer .legal{text-align:center;color:#bfd0df}footer .navlinks{justify-content:center;color:white;margin-top:6px;gap:20px}footer .ig{justify-self:end}@media(max-width:800px){footer{grid-template-columns:1fr;justify-items:center;gap:20px}footer .brand,footer .ig{justify-self:center}footer .navlinks{gap:8px 16px}}.top{min-height:100vh;min-height:100svh;display:flex;flex-direction:column}
+.top header{flex:none;height:clamp(68px,11svh,94px)}
+.hero{flex:1;display:flex;flex-direction:column;justify-content:center;padding-block:clamp(18px,4svh,64px)}
+.hero h1{font-size:clamp(42px,min(6.6vw,11svh),112px);margin-block:clamp(14px,3svh,30px)}
+.hero .actions{margin-top:clamp(18px,3.8svh,36px)}
+@media(max-width:900px){
+.top header{height:clamp(62px,10svh,78px)}
+.hero{padding-block:3svh clamp(28px,calc(50svh - 225px),210px)}
+.hero h1{font-size:clamp(28px,min(9vw,9svh),73px)}
+.hero p{font-size:clamp(16px,2.35svh,19px);line-height:1.45}
+}
+@media(max-height:650px){
+.hero p{font-size:16px;line-height:1.4}
+.hero h1{margin-block:14px}
+.hero .actions{margin-top:16px}
+}
+</style></head><body>
 <div class="top" id="home"><canvas aria-hidden="true"></canvas><header><a class="brand" href="#home"><img src="/ascnd-shark-transparent.png" alt=""><span>ASCND<small>SYSTEMS</small></span></a><button class="menu" aria-controls="nav" aria-expanded="false">Menu</button><nav id="nav"><a href="#services">Operational Services</a><a href="#examples">Our Expertise</a><a href="#about">About us</a><a href="#faq">FAQs</a><a class="btn ghost" href="#contact">Contact us</a></nav></header>
 <section class="hero"><div class="label">Applied AI &amp; Software Development</div>
 <h1>Find what’s slowing<br>your business down.<br><em>Develop the solution.</em></h1>
@@ -109,7 +125,7 @@ window.addEventListener('hashchange',legal);legal();
 
 const c=$('canvas'),ctx=c.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)');let w,h,m;
 function size(){w=c.clientWidth;h=c.clientHeight;m=w<=900;let d=Math.min(devicePixelRatio,2);c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
-function draw(t){ctx.clearRect(0,0,w,h);let x0=m?-w*.08:w*.38,W=w-x0,H=m?285:h*.71,Y=m?h-260:h*.18;
+function draw(t){ctx.clearRect(0,0,w,h);let x0=m?-w*.08:w*.38,W=w-x0,H=m?Math.min(285,h*.26):h*.71,Y=m?h-H*.88:h*.18;
 let grad=ctx.createLinearGradient(x0,0,w,0);grad.addColorStop(0,'#3285ba00');grad.addColorStop(.31,'#349ab967');grad.addColorStop(.7,'#8effea');grad.addColorStop(1,'#33aadb8f');
 for(let i=0;i<88;i++){let v=i/87;ctx.beginPath();for(let j=0;j<=160;j++){let u=j/160,x=x0+u*W,y=Y+H*(.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7));ctx.lineTo(x,y)}
 ctx.globalAlpha=.32+.5*Math.pow(Math.cos(v*5+t*.3),2);ctx.strokeStyle=grad;ctx.lineWidth=i%11===0?1.55:.7;ctx.stroke()}}
