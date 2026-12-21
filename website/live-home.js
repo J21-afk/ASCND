@@ -5,6 +5,7 @@ const { packages, holiday, holidayIsActive, money } = require("./catalog");
 const { faq } = require("./faq");
 const { serviceExample } = require("./examples");
 
+const homepage = readFileSync(join(__dirname, "../public/ascnd-home.html"), "utf8");
 const template = readFileSync(join(__dirname, "../public/home-new.html"), "utf8");
 const paths = {
     "/": ["home", "ASCND Systems"],
@@ -64,6 +65,7 @@ function renderPricing(sale) {
 }
 
 function renderHome(now = Date.now(), pathname = "/") {
+    if (pathname === "/") return homepage;
     const sale = holidayIsActive(now);
     const [page, title] = paths[pathname];
     const menu = `<div><p>What we offer</p>${packages.map(({slug, name}) =>
