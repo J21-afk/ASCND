@@ -3,7 +3,6 @@
  const add=(parent,tag,id)=>{const el=document.createElement(tag);el.id=id;parent.append(el);return el};
  const sky=add(document.body,'canvas','sea');
  const layers=[sky].map(c=>{c.setAttribute('aria-hidden','true');return {c,ctx:c.getContext('2d')}});
- const toggle=add(one('.topbar-actions'),'button','motionToggle');
  const jump=add(intro,'button','seaJump');
  jump.textContent='Sales Desk   ↗';
  jump.onclick=()=>{
@@ -48,9 +47,8 @@
    }
  });
  const reduced=matchMedia('(prefers-reduced-motion: reduce)');
- let paused=false,raf=0,x=0,y=0,dx=0,dy=0,last=0;
- try{paused=localStorage.getItem('ascnd-motion')==='off'}catch{}
- const active=()=>!paused&&!reduced.matches&&!document.hidden;
+ let raf=0,x=0,y=0,dx=0,dy=0,last=0;
+ const active=()=>!reduced.matches&&!document.hidden;
  window.addEventListener('pointermove',e=>{dx=e.clientX/innerWidth-.5;dy=e.clientY/innerHeight-.5},{passive:true});
  function draw(t){
    x+=(dx-x)*.06;y+=(dy-y)*.06;
@@ -78,11 +76,9 @@
  function frame(ms){if(!active())return;if(ms-last>=40){draw(ms*.00022);last=ms}raf=requestAnimationFrame(frame)}
  function resize(){for(const l of layers){const d=Math.min(1.5,devicePixelRatio||1);l.w=l.c.clientWidth;l.h=l.c.clientHeight;l.c.width=l.w*d;l.c.height=l.h*d;l.ctx?.setTransform(d,0,0,d,0,0)}draw(last*.00022)}
  function sync(){
-   cancelAnimationFrame(raf);toggle.disabled=reduced.matches;
-   toggle.textContent=reduced.matches?'Reduced motion':paused?'Play waves':'Pause waves';
+   cancelAnimationFrame(raf);
    if(active())raf=requestAnimationFrame(frame);
  }
- toggle.onclick=()=>{paused=!paused;try{localStorage.setItem('ascnd-motion',paused?'off':'on')}catch{}sync()};
  document.addEventListener('visibilitychange',sync);reduced.addEventListener('change',sync);
  window.addEventListener('resize',resize);new ResizeObserver(resize).observe(header);
  resize();sync();
