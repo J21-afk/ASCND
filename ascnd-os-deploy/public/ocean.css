@@ -7,16 +7,16 @@ body{--accent:#68d6ff;--muted:#a8bfd3;--border:#96cafa24;--panel:#0c1e30df;backg
 .nav-item.active>span{color:#74ffe6}
 .brand-name{letter-spacing:.14em}
 .main{min-width:0}
-.topbar{position:relative;z-index:1100;isolation:isolate;padding:clamp(18px,2.6vw,36px);border-radius:22px;border:1px solid #8edfff33;background:linear-gradient(115deg,#081727 10%,#0b2538 60%,#10394f);box-shadow:0 20px 58px #0002;margin-bottom:26px;min-height:174px;gap:12px}
+.topbar{position:relative;z-index:1100;isolation:isolate;padding:clamp(18px,2.6vw,36px);border-radius:22px;border:1px solid #8edfff33;background:linear-gradient(115deg,#11334b80,#09243c59 60%,#2c698233),#04152742;backdrop-filter:blur(9px) saturate(145%);-webkit-backdrop-filter:blur(9px) saturate(145%);box-shadow:inset 0 1px #dcfeff20,0 20px 58px #0002;margin-bottom:26px;min-height:174px;gap:12px}
 .topbar>div:first-child>p:last-of-type{color:#77e1d6;font-size:13px;font-weight:600;margin-top:8px}
 .topbar>div:first-child>p{display:block;max-width:62ch;line-height:1.65;color:#d0e0ec;font-size:14px}
 .topbar #greeting{font-size:clamp(24px,2.6vw,44px);letter-spacing:-.045em;margin:9px 0;color:#f3faff;text-shadow:0 2px 20px #041123}
 .topbar-actions{align-self:flex-start;align-items:center;flex-wrap:wrap}
 #seaTime{font:12px/1.5 ui-monospace,monospace;color:#b6d2e3;display:block;margin-top:10px}
-#seaJump,#motionToggle,.topbar .icon-button,.topbar .avatar-button{background:#07192beb;border:1px solid #83c8ef44;border-radius:12px;color:#bfeaff;min-height:38px;cursor:pointer}
-#motionToggle,#seaJump{padding:8px 12px;font-size:12px}
+#seaJump,.topbar .icon-button,.topbar .avatar-button{background:#07192beb;border:1px solid #83c8ef44;border-radius:12px;color:#bfeaff;min-height:38px;cursor:pointer}
+#seaJump{padding:8px 12px;font-size:12px}
 #seaJump{color:#86f5df;margin-top:14px}
-#seaJump:hover,#motionToggle:hover{border-color:#73f1dd}
+#seaJump:hover{border-color:#73f1dd}
 .topbar .avatar-button{border-radius:50%}
 .eyebrow,.section-heading .eyebrow,.section-label .eyebrow{color:#77e1d6;font-size:11px;letter-spacing:.15em}
 .section-heading h2,.section-label h3,.panel h3{letter-spacing:-.035em}
@@ -45,3 +45,5 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #80ffe4;outli
 @media(min-width:1000px){#overview.active{display:flex;flex-direction:column}#overview>.section-heading{order:-3}#overview>.dashboard-section:first-of-type{order:-2}}
 @media(max-width:780px){.topbar{display:flex;flex-wrap:wrap;align-items:center;padding:18px;min-height:135px}.topbar-actions{gap:6px}.main .topbar #greeting{font-size:24px}#seaJump{margin-top:8px}.topbar #globalSearchPanel{top:100%!important;right:10px!important}}
 @media(prefers-reduced-motion:no-preference){.main .primary-button:hover{transform:translateY(-2px);box-shadow:0 8px 28px #45def436}.main .primary-button:active{transform:scale(.98)}}
+
+@media(prefers-reduced-transparency:reduce){.topbar{background:#0b2235}}
