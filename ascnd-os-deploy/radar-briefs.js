@@ -1,4 +1,5 @@
-const research = require('./assignment-001.json');
+// Optional private server configuration. Never commit customer research.
+const research = JSON.parse(process.env.ASCND_RESEARCH_JSON || '[]');
 const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g,'');
 function link(raw) {
   try {
@@ -7,12 +8,12 @@ function link(raw) {
   } catch {}
   return '';
 }
-function build(records, signals, now = new Date()) {
+function build(records, signals, now = new Date(), briefs = research) {
   const active = records.filter(r => /^new$/i.test(r.stage));
   const used = new Set();
   const cards = active.map(r => {
     const key = normalize(r.business_name);
-    const brief = research.find(b => normalize(b.key) === key &&
+    const brief = briefs.find(b => normalize(b.key) === key &&
       String(r.phone || '').replace(/\D/g,'').endsWith(b.tail));
     const signal = signals.find(s => s.opportunity_id === r.id);
     const stale = now.getTime() >= Date.parse('2027-01-22T06:00:00Z');
