@@ -1,8 +1,8 @@
 (() => {
  const one=s=>document.querySelector(s),header=one('.topbar'),intro=header.firstElementChild;
  const add=(parent,tag,id)=>{const el=document.createElement(tag);el.id=id;parent.append(el);return el};
- const sky=add(document.body,'canvas','sea'), crest=add(header,'canvas','crest');
- const layers=[sky,crest].map(c=>{c.setAttribute('aria-hidden','true');return {c,ctx:c.getContext('2d')}});
+ const sky=add(document.body,'canvas','sea');
+ const layers=[sky].map(c=>{c.setAttribute('aria-hidden','true');return {c,ctx:c.getContext('2d')}});
  const toggle=add(one('.topbar-actions'),'button','motionToggle');
  const jump=add(intro,'button','seaJump');
  jump.textContent='Sales Desk   ↗';
@@ -19,7 +19,7 @@
  const quotes=[...intro.querySelectorAll('p')];
  const avatar=one('.topbar .avatar-button');
  if(avatar && quotes.length){
-   avatar.title='Personal motto';avatar.setAttribute('aria-label','Toggle personal motto');
+   avatar.setAttribute('aria-expanded','true');avatar.title='Personal motto';avatar.setAttribute('aria-label','Toggle personal motto');
    avatar.onclick=()=>{const open=avatar.getAttribute('aria-expanded')!=='true';avatar.setAttribute('aria-expanded',String(open));quotes.forEach(q=>q.style.display=open?'block':'none')};
  }
  const paths={
@@ -54,24 +54,24 @@
  window.addEventListener('pointermove',e=>{dx=e.clientX/innerWidth-.5;dy=e.clientY/innerHeight-.5},{passive:true});
  function draw(t){
    x+=(dx-x)*.06;y+=(dy-y)*.06;
-   layers.forEach(({c,ctx,w,h},idx)=>{
+   layers.forEach(({ctx,w,h})=>{
      if(!ctx||!w||!h)return;
      ctx.clearRect(0,0,w,h);
-     const start=idx?w*.23:0,band=w-start;
+     const start=0,band=w-start;
      const grad=ctx.createLinearGradient(start,0,w,0);
      grad.addColorStop(0,'#257acf00');grad.addColorStop(.38,'#349ad776');
      grad.addColorStop(.74,'#82ffeb');grad.addColorStop(1,'#39b5ff99');
      ctx.strokeStyle=grad;
-     const count=idx?46:38;
+     const count=38;
      for(let i=0;i<count;i++){
        const v=i/count;
        ctx.beginPath();
        for(let j=0;j<=110;j++){
          const u=j/110;
          const z=.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13+x*.05)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7)+y*.09;
-         ctx.lineTo(start+u*band,h*(idx ? .12+.87*z:.24+.76*z));
+         ctx.lineTo(start+u*band,h*(.24+.76*z));
        }
-       ctx.globalAlpha=(idx ? .22 : .32)+.47*Math.pow(Math.cos(v*5+t*.3),2);ctx.lineWidth=i%9===0?1.35:.7;ctx.stroke();
+       ctx.globalAlpha=.32+.47*Math.pow(Math.cos(v*5+t*.3),2);ctx.lineWidth=i%9===0?1.35:.7;ctx.stroke();
      }
    });
  }
