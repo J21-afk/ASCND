@@ -3755,6 +3755,7 @@ app.get("/api/opportunities", async (req, res) => {
 });
 
 
+require("./radar-briefs").install(app, supabase);
 require("./opportunities-api").registerOpportunityRoutes(app, supabase);
 require("./business-guidance-api").registerBusinessGuidance(app, supabase);
 
