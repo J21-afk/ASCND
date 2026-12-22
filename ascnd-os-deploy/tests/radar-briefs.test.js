@@ -1,7 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
-const {build,install}=require('../radar-briefs');
-const rows=require('../assignment-001.json').map((b,id)=>({id,business_name:b.key,phone:'555'+b.tail,stage:'NEW'}));
+const {build:generate,install}=require('../radar-briefs');
+const fixtures=Array.from({length:18},(_,i)=>({rank:i+1,key:'Sample '+i,tail:String(1000+i),ask:'Question',offer:'Scope',price:'Range',next:'Verify'}));
+const build=(rows,signals,date)=>generate(rows,signals,date,fixtures);
+const rows=fixtures.map((b,id)=>({id,business_name:b.key,phone:'555'+b.tail,stage:'NEW'}));
 const date=new Date('2026-12-22');
 test('all 18 with five first calls and ten identity checks',()=>{
  const cards=build([...rows].reverse(),[],date).cards;
