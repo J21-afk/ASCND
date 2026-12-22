@@ -77,6 +77,9 @@
         const script = document.createElement("script");
         script.src = "/app.js";
         script.onload = () => {
+            const radar = document.createElement("script");
+            radar.src = "/radar-briefs.js";
+            document.body.appendChild(radar);
             const workflowScript = document.createElement("script");
             workflowScript.src = "/opportunity-workflow.js";
             document.body.appendChild(workflowScript);
