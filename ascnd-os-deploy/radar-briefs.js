@@ -1,5 +1,14 @@
 // Optional private server configuration. Never commit customer research.
-const research = JSON.parse(process.env.ASCND_RESEARCH_JSON || '[]');
+function parseResearch(raw){
+  try {
+    const list=JSON.parse(raw || '[]');
+    if(Array.isArray(list) && list.length<=250 && list.every(b=>b && typeof b.key==='string' &&
+      typeof b.tail==='string' && /^\d{4}$/.test(b.tail) && Number.isInteger(b.rank) && b.rank>0 &&
+      ['ask','fact','next','price','offer','url','name','why'].every(k=>typeof b[k]==='string'))) return list;
+  } catch {}
+  return null;
+}
+const research=parseResearch(process.env.ASCND_RESEARCH_JSON);
 const normalize = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g,'');
 function link(raw) {
   try {
@@ -8,7 +17,8 @@ function link(raw) {
   } catch {}
   return '';
 }
-function build(records, signals, now = new Date(), briefs = research) {
+function build(records, signals, now = new Date(), briefs = research || []) {
+  const today = new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Chicago'}).format(now);
   const active = records.filter(r => /^new$/i.test(r.stage));
   const used = new Set();
   const cards = active.map(r => {
@@ -16,11 +26,15 @@ function build(records, signals, now = new Date(), briefs = research) {
     const brief = briefs.find(b => normalize(b.key) === key &&
       String(r.phone || '').replace(/\D/g,'').endsWith(b.tail));
     const signal = signals.find(s => s.opportunity_id === r.id);
-    const stale = now.getTime() >= Date.parse('2027-01-22T06:00:00Z');
-    const ready = brief && brief.rank <= 8 && !stale && !used.has(key);
+    const checked = brief?.checked || '2026-12-22';
+    const age = Date.parse(today) - Date.parse(checked);
+    const stale = !Number.isFinite(age) || age < 0 || age >= 31*86400000;
+    const due = r.workflow?.follow_up_date || '';
+    const action = r.workflow?.next_action || '';
+    const ready = brief && (brief.verified ?? (brief.rank <= 8)) === true && !stale && !used.has(key);
     used.add(key);
     return {
-      id: r.id, rank: brief?.rank || 99, name: brief?.name || r.business_name,
+      id:r.id, due, action, checked:brief && checked, eligible:!!ready && (!due || due<=today), rank: brief?.rank || 99, name: brief?.name || r.business_name,
       crm: r.business_name, phone: r.phone, ready: !!ready,
       status: !brief ? 'Research needed' : stale ? 'Refresh research' :
         ready ? 'Phone match' : 'Verify identity',
@@ -30,7 +44,7 @@ function build(records, signals, now = new Date(), briefs = research) {
       price: brief?.price, next: brief?.next || 'Confirm the trade name and website.',
       signal: signal && {text:signal.observation,url:link(signal.source_url),date:signal.created_at}
     };
-  }).sort((a,b) => Number(b.ready)-Number(a.ready) || a.rank-b.rank);
+  }).sort((a,b) => Number(b.ready)-Number(a.ready) || (a.due || "9999").localeCompare(b.due || "9999") || a.rank-b.rank);
   const radar = [];
   for (const s of signals) {
     const key = normalize(s.business_name);
@@ -48,20 +62,24 @@ function build(records, signals, now = new Date(), briefs = research) {
       fact:s.observation,why:'Radar flagged '+channel+'. A page check cannot establish internal performance.',
       ask,offer,price,next:'Confirm the observation and business contact before pitching.',date:s.created_at,type});
   }
-  return {cards,radar:radar.sort((a,b)=>a.type-b.type),total:records.length};
+  return {today,configured:briefs.length>0,cards,radar:radar.sort((a,b)=>a.type-b.type),total:records.length};
 }
 function install(app, db) {
-  app.get('/api/radar/briefs', async (req,res) => {
+  async function list(req,res) {
     res.set('Cache-Control','private, no-store');
     if (!req.authUser) return res.sendStatus(403);
+    const briefs=req.method==='POST' ? parseResearch(JSON.stringify(req.body)) : research;
+    if(!briefs) return res.sendStatus(422);
     try {
       const [a,b] = await Promise.all([
-        db.from('opportunities').select('id,business_name,website,phone,stage'),
+        db.from('opportunities').select('id,business_name,website,phone,stage,workflow'),
         db.from('radar_prospects').select('business_name,estimate_channel,observation,source_url,created_at,reviewed_at,opportunity_id').order('created_at',{ascending:false})
       ]);
       if(a.error || b.error) throw Error();
-      res.json(build(a.data,b.data));
+      return res.json(build(a.data,b.data,new Date(),briefs));
     } catch { res.status(503).json({error:'Research unavailable'}); }
-  });
+  }
+  app.get('/api/radar/briefs',list);
+  app.post('/api/radar/briefs/preview',list);
 }
-module.exports = {build, install};
+module.exports = {build, install, parseResearch};
