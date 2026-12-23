@@ -32,7 +32,7 @@ body{--accent:#68d6ff;--muted:#a8bfd3;--border:#96cafa24;--panel:#0c1e30df;backg
 #overview .metric[role=button]::after{content:'↗';position:absolute;bottom:14px;right:15px;color:#75e5e3}
 button:focus-visible,[role=button]:focus-visible{outline:2px solid #80ffe4;outline-offset:3px}
 #sales-agenda{scroll-margin-top:20px}
-.main :is(.panel,.metric,.ow-today,.opportunity-card,.company-card,.contact-card,.assessment-card,.briefing-panel),#overview .briefing-panel,#business-pipeline>.panel{
+.main :is(.panel,.metric,.ow-today,.opportunity-card,.company-card,.contact-card,.assessment-card,.briefing-panel),#overview .briefing-panel,.main>.topbar.panel,#business-pipeline>.panel{
  background:rgba(255,255,255,.045);
  border:1px solid rgba(255,255,255,.17);
  box-shadow:none;
@@ -50,16 +50,3 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #80ffe4;outli
 .main:not(:has(#overview.active))>.topbar:has(#globalSearchPanel[style*="display: block"]){display:contents}
 .main:not(:has(#overview.active))>.topbar>div:not(#globalSearchPanel){display:none}
 .main:not(:has(#overview.active)) #globalSearchPanel{position:fixed!important;top:72px!important}
-
-@media screen {
- .main > header.topbar.panel {
-   background:transparent;
-   backdrop-filter:none;
-   -webkit-backdrop-filter:none;
-   box-shadow:none;
-   border:1px solid rgba(255,255,255,.17);
- }
-}
-@media (prefers-reduced-transparency: reduce) {
- .main > header.topbar.panel {background:#0b2235}
-}
