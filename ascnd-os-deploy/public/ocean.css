@@ -41,7 +41,14 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #80ffe4;outli
 
 #overview>#welcomePanel{order:-4;margin-bottom:26px}
 #welcomeTools{display:flex;align-items:center;flex-wrap:wrap;gap:12px}
-#welcomeTools .topbar-actions{margin-left:auto;order:3}
+#welcomePanel .topbar-actions{float:right;display:flex;gap:9px;align-items:center;margin:0 0 10px 16px}
+#overview #welcomePanel #greeting{font-size:clamp(25px,2.6vw,42px);letter-spacing:-.04em;line-height:1.2;margin:10px 0}
+#overview #welcomePanel>p{max-width:64ch;font-size:14px;line-height:1.65}
+#overview #welcomePanel>p:last-of-type{color:#77e1d6;font-size:13px;font-weight:600}
+#welcomeTools{clear:both;margin-top:16px}
+#heyAscnd{display:inline-flex;align-items:center;gap:8px;background:#82efdc12;border:1px solid #82efdc66;color:#92ffea;min-height:38px;border-radius:12px;padding:8px 14px;font:600 13px system-ui;cursor:pointer}
+#voiceNotice:not(:empty){display:block;margin-top:12px;color:#b9cede;font-size:13px}
+@media(max-width:580px){#welcomePanel .eyebrow{min-height:38px;display:flex;align-items:center}#welcomePanel #greeting{clear:both}#welcomeTools #seaTime{flex-basis:100%}}
 #welcomeTools #seaTime,#welcomeTools #seaJump{margin:0}
 #welcomePanel .avatar-button{border-radius:50%}
 .main #globalSearchPanel{position:fixed!important;top:72px!important}
