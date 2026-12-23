@@ -65,10 +65,7 @@
        for(let j=0;j<=110;j++){
          const u=j/110;
          const z=.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7);
-         // Bend the existing full-page wave behind the right side of Overview.
-         const lift=Math.exp(-Math.pow((u-.77)/.145,2));
-         const crest=Math.min(178,h*.18)+Math.min(140,h*.17)*(v-.5)+26*Math.sin(t+v*3);
-         ctx.lineTo(start+u*band,h*(.24+.76*z)*(1-lift)+crest*lift);
+         ctx.lineTo(start+u*band,h*(.24+.76*z));
        }
        ctx.globalAlpha=.32+.47*Math.pow(Math.cos(v*5+t*.3),2);ctx.lineWidth=i%9===0?1.35:.7;ctx.stroke();
      }
