@@ -1,5 +1,5 @@
 (() => {
- const one=s=>document.querySelector(s),header=one('.topbar'),intro=header.firstElementChild;
+ const one=s=>document.querySelector(s),header=one('#welcomePanel'),intro=one('#welcomeTools');
  const add=(parent,tag,id)=>{const el=document.createElement(tag);el.id=id;parent.append(el);return el};
  const sky=add(document.body,'canvas','sea');
  const layers=[sky].map(c=>{c.setAttribute('aria-hidden','true');return {c,ctx:c.getContext('2d')}});
@@ -15,8 +15,8 @@
  const format=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
  function tick(){clock.textContent=format.format(new Date())}
  tick();setInterval(tick,15000);
- const quotes=[...intro.querySelectorAll('p')];
- const avatar=one('.topbar .avatar-button');
+ const quotes=[...header.querySelectorAll('p')];
+ const avatar=one('#welcomePanel .avatar-button');
  if(avatar && quotes.length){
    avatar.setAttribute('aria-expanded','true');avatar.title='Personal motto';avatar.setAttribute('aria-label','Toggle personal motto');
    avatar.onclick=()=>{const open=avatar.getAttribute('aria-expanded')!=='true';avatar.setAttribute('aria-expanded',String(open));quotes.forEach(q=>q.style.display=open?'block':'none')};
@@ -65,10 +65,7 @@
        for(let j=0;j<=110;j++){
          const u=j/110;
          const z=.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7);
-         const rise=Math.exp(-Math.pow((u-.78)/.16,2));
-         const wave=h*(.24+.76*z);
-         const high=Math.min(h*.21,195)+100*(v-.5)+32*Math.sin(t+v*3);
-         ctx.lineTo(start+u*band,wave*(1-.88*rise)+high*.88*rise);
+         ctx.lineTo(start+u*band,h*(.24+.76*z));
        }
        ctx.globalAlpha=.32+.47*Math.pow(Math.cos(v*5+t*.3),2);ctx.lineWidth=i%9===0?1.35:.7;ctx.stroke();
      }
