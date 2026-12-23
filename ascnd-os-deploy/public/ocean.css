@@ -50,3 +50,16 @@ button:focus-visible,[role=button]:focus-visible{outline:2px solid #80ffe4;outli
 .main:not(:has(#overview.active))>.topbar:has(#globalSearchPanel[style*="display: block"]){display:contents}
 .main:not(:has(#overview.active))>.topbar>div:not(#globalSearchPanel){display:none}
 .main:not(:has(#overview.active)) #globalSearchPanel{position:fixed!important;top:72px!important}
+
+@media screen {
+ .main > header.topbar.panel {
+   background:transparent;
+   backdrop-filter:none;
+   -webkit-backdrop-filter:none;
+   box-shadow:none;
+   border:1px solid rgba(255,255,255,.17);
+ }
+}
+@media (prefers-reduced-transparency: reduce) {
+ .main > header.topbar.panel {background:#0b2235}
+}
