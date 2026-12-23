@@ -65,7 +65,10 @@
        for(let j=0;j<=110;j++){
          const u=j/110;
          const z=.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7);
-         ctx.lineTo(start+u*band,h*(.24+.76*z));
+         const rise=Math.exp(-Math.pow((u-.78)/.16,2));
+         const wave=h*(.24+.76*z);
+         const high=Math.min(h*.21,195)+100*(v-.5)+32*Math.sin(t+v*3);
+         ctx.lineTo(start+u*band,wave*(1-.88*rise)+high*.88*rise);
        }
        ctx.globalAlpha=.32+.47*Math.pow(Math.cos(v*5+t*.3),2);ctx.lineWidth=i%9===0?1.35:.7;ctx.stroke();
      }
