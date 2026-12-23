@@ -13,7 +13,22 @@
  };
  const clock=add(intro,'time','seaTime');
  const format=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit',timeZoneName:'short'});
- function tick(){clock.textContent=format.format(new Date())}
+ const hourCT=new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',hour:'2-digit',hourCycle:'h23'});
+ function tick(){
+   const now=new Date();
+   clock.textContent=format.format(now);
+   const h=Number(hourCT.format(now));
+   one('#greeting').textContent='Good '+(h<12?'morning':h<18?'afternoon':'evening')+', Mr. Laguna';
+ }
+ document.addEventListener('load',e=>{if(e.target.tagName==='SCRIPT' && e.target.src.endsWith('/app.js'))tick()},true);
+ document.addEventListener('visibilitychange',tick);
+ one('#heyAscnd').onclick=()=>{
+   const launch=one('#av-launch'),notice=one('#voiceNotice');
+   if(!launch){notice.textContent='JARVIS is unavailable. Please try again once voice is ready.';return}
+   notice.textContent='';
+   if(launch.getAttribute('aria-expanded')!=='true')launch.click();
+   one('#av-close')?.focus({preventScroll:true});
+ };
  tick();setInterval(tick,15000);
  const quotes=[...header.querySelectorAll('p')];
  const avatar=one('#welcomePanel .avatar-button');
