@@ -14,13 +14,9 @@
 <style>
 body {isolation:isolate;background:#04101f}
 body::before {display:none}
-#ascndOcean {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 78% 10%,#134e78,transparent 50%),radial-gradient(ellipse at 14% 80%,#0a4861,transparent 48%),linear-gradient(125deg,#061729,#020b19)}
-#ascndOcean svg {position:absolute;inset:-12%;width:124%;height:124%;transition:transform 1.35s cubic-bezier(.18,.68,.22,1)}
-#ascndOcean i {position:absolute;left:50%;top:50%;width:66vmax;height:66vmax;margin:-33vmax;background:radial-gradient(closest-side,#4dcfff33,transparent);transition:transform .85s ease-out}
-@media(prefers-reduced-motion:no-preference){
- #ascndOcean g {animation:ascndDrift 19s ease-in-out infinite alternate;transform-origin:center}
- @keyframes ascndDrift {from{transform:translate(-2%,3%) rotate(-3deg)}to{transform:translate(3%,-4%) rotate(3deg)}}
-}
+#ascndOcean {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 87% 50%,#0b4055,#061529 56%)}
+#ascndOcean canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:transform 1s ease-out}
+@media(max-width:900px){#ascndOcean {background:radial-gradient(ellipse at 70% 98%,#0b4055,#061529 54%)}}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  .app .sidebar {background:#04142598;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
  .app :is(.panel,.metric,.assessment-overview,.cd-workspace,.radar-result-card,.goal-panel,.guidance-panel) {
@@ -29,54 +25,22 @@ body::before {display:none}
  backdrop-filter:blur(16px) saturate(115%);-webkit-backdrop-filter:blur(16px) saturate(115%)}
 }
 </style>
-<div id="ascndOcean" aria-hidden="true">
-<svg viewBox="0 0 1600 1000" preserveAspectRatio="none">
-<defs>
-<linearGradient id="seaSilk" x2="0" y2="1"><stop stop-color="#8beaff" stop-opacity=".65"/><stop offset=".24" stop-color="#0ba2dd" stop-opacity=".38"/><stop offset=".8" stop-color="#0c467c" stop-opacity=".06"/></linearGradient>
-<linearGradient id="seaEdge"><stop stop-color="#35a8ff"/><stop offset=".4" stop-color="#adfaff"/><stop offset=".63" stop-color="#36acfa"/><stop offset="1" stop-color="#93f4ff"/></linearGradient>
-</defs>
-<g>
-<path fill="url(#seaSilk)" d="M-80 520 C350 140 710 1160 1100 520 S1510 240 1800 330 V1200H-80Z"/>
-<path opacity=".6" fill="url(#seaSilk)" d="M-80 800 Q500 220 965 649 T1800 460 V1200H-80Z"/>
-<g fill="none" stroke="url(#seaEdge)" stroke-width="1" style="animation:none">
-<path d="M-80 520 C350 140 710 1160 1100 520 S1510 240 1800 330" opacity="0.11"/>
-<path d="M-80 528 C350 163 710 1152 1100 525 S1510 253 1800 348" opacity="0.15"/>
-<path d="M-80 536 C350 186 710 1144 1100 530 S1510 266 1800 366" opacity="0.18"/>
-<path d="M-80 544 C350 209 710 1136 1100 535 S1510 279 1800 384" opacity="0.22"/>
-<path d="M-80 552 C350 232 710 1128 1100 540 S1510 292 1800 402" opacity="0.25"/>
-<path d="M-80 560 C350 255 710 1120 1100 545 S1510 305 1800 420" opacity="0.28"/>
-<path d="M-80 568 C350 278 710 1112 1100 550 S1510 318 1800 438" opacity="0.31"/>
-<path d="M-80 576 C350 301 710 1104 1100 555 S1510 331 1800 456" opacity="0.33"/>
-<path d="M-80 584 C350 324 710 1096 1100 560 S1510 344 1800 474" opacity="0.35"/>
-<path d="M-80 592 C350 347 710 1088 1100 565 S1510 357 1800 492" opacity="0.36"/>
-<path d="M-80 600 C350 370 710 1080 1100 570 S1510 370 1800 510" opacity="0.37"/>
-<path d="M-80 608 C350 393 710 1072 1100 575 S1510 383 1800 528" opacity="0.37"/>
-<path d="M-80 616 C350 416 710 1064 1100 580 S1510 396 1800 546" opacity="0.37"/>
-<path d="M-80 624 C350 439 710 1056 1100 585 S1510 409 1800 564" opacity="0.36"/>
-<path d="M-80 632 C350 462 710 1048 1100 590 S1510 422 1800 582" opacity="0.35"/>
-<path d="M-80 640 C350 485 710 1040 1100 595 S1510 435 1800 600" opacity="0.33"/>
-<path d="M-80 648 C350 508 710 1032 1100 600 S1510 448 1800 618" opacity="0.31"/>
-<path d="M-80 656 C350 531 710 1024 1100 605 S1510 461 1800 636" opacity="0.28"/>
-<path d="M-80 664 C350 554 710 1016 1100 610 S1510 474 1800 654" opacity="0.25"/>
-<path d="M-80 672 C350 577 710 1008 1100 615 S1510 487 1800 672" opacity="0.22"/>
-<path d="M-80 680 C350 600 710 1000 1100 620 S1510 500 1800 690" opacity="0.18"/>
-<path d="M-80 688 C350 623 710 992 1100 625 S1510 513 1800 708" opacity="0.15"/>
-</g></g></svg><i></i></div>
+<div id="ascndOcean" aria-hidden="true"><canvas></canvas></div>
 <script>
 (()=>{
- const sea=document.getElementById('ascndOcean'),wave=sea.querySelector('svg'),glow=sea.querySelector('i');
- const reduced=window.matchMedia?.('(prefers-reduced-motion: reduce)');
- function move(x,y){
-   wave.style.transform='translate('+(-x*.13)+'px,'+(-y*.15)+'px)';
-   glow.style.transform='translate('+x+'px,'+y+'px)';
- }
- const reset=()=>move(0,0);
- window.addEventListener('pointermove',e=>{
-   if(!reduced?.matches) move(e.clientX-innerWidth/2,e.clientY-innerHeight/2);
- },{passive:true});
- document.documentElement.addEventListener('pointerleave',reset);
- window.addEventListener('blur',reset);
- reduced?.addEventListener?.('change',reset);
+// Same canvas geometry, gradient and animation timing as the ASCND homepage.
+const c=document.querySelector('#ascndOcean canvas'),ctx=c.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)');if(!ctx)return;let w,h,m;
+function size(){w=c.clientWidth;h=c.clientHeight;m=w<=900;let d=Math.min(devicePixelRatio,2);c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
+function draw(t){ctx.clearRect(0,0,w,h);let x0=m?-w*.08:w*.38,W=w-x0,H=m?Math.min(285,h*.26):h*.71,Y=m?h-H*.88:h*.18;
+let grad=ctx.createLinearGradient(x0,0,w,0);grad.addColorStop(0,'#3285ba00');grad.addColorStop(.31,'#349ab967');grad.addColorStop(.7,'#8effea');grad.addColorStop(1,'#33aadb8f');
+for(let i=0;i<88;i++){let v=i/87;ctx.beginPath();for(let j=0;j<=160;j++){let u=j/160,x=x0+u*W,y=Y+H*(.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7));ctx.lineTo(x,y)}
+ctx.globalAlpha=.32+.5*Math.pow(Math.cos(v*5+t*.3),2);ctx.strokeStyle=grad;ctx.lineWidth=i%11===0?1.55:.7;ctx.stroke()}}
+let last=-100;function frame(t){if(t-last>40){draw(motion.matches?0:t*.00022);last=t}if(!motion.matches)requestAnimationFrame(frame)}size();frame(0);window.addEventListener('resize',()=>{size();draw(0)});motion.onchange=()=>{c.style.transform="";if(!motion.matches)frame(performance.now());else draw(0)};
+
+window.addEventListener('pointermove',e=>{
+ if(!motion.matches && e.pointerType!=='touch')c.style.transform='translateY('+((e.clientY/innerHeight-.5)*18)+'px)';
+},{passive:true});
+document.documentElement.addEventListener('pointerleave',()=>{c.style.transform=''});
 })();
 </script>
 
