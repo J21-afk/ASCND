@@ -1015,6 +1015,7 @@ async function loadOpportunities() {
         if (!Array.isArray(loaded)) throw new Error("Invalid opportunity response.");
         opportunities = loaded;
         opportunityLoadState = "ready";
+        window.dispatchEvent(new Event('ascnd-opportunities-loaded'));
 
 renderOpportunities();
 
@@ -1040,6 +1041,7 @@ renderOverviewBriefing();
             error
         );
         opportunityLoadState = "error";
+        window.dispatchEvent(new Event('ascnd-opportunities-loaded'));
         if (window.ASCNDOpportunityWorkflow) window.ASCNDOpportunityWorkflow.renderList();
 
     }
@@ -6469,3 +6471,151 @@ function escapeGlobalSearchHTML(value) {
         .replace(/'/g, "&#039;");
 
 }
+
+(function setupCalendar(){
+    const root = document.querySelector('#calendar');
+    if (!root) return;
+    const get = selector => root.querySelector(selector);
+    const dialog = get('dialog');
+    const form = get('form');
+    const fields = form.elements;
+    const key = 'ascnd.schedule.v1.' + document.currentScript.dataset.owner;
+    const pad = n => String(n).padStart(2,'0');
+    const dateKey = d => [d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-');
+    let selected = dateKey(new Date());
+    let editing;
+    function read(){
+        const rows = JSON.parse(localStorage.getItem(key) || '[]');
+        if (!Array.isArray(rows)) throw Error();
+        return rows;
+    }
+    function edit(row){
+        editing = row;
+        get('form h2').textContent = row ? 'Edit event' : 'New event';
+        fields.subject.value = row?.title || '';
+        fields.day.value = row?.day || selected;
+        fields.start.value = row?.time || '09:00';
+        get('.cal-delete').hidden = !row;
+        get('form p').textContent = '';
+        dialog.showModal();
+    }
+    function save(remove){
+        try {
+            const rows = read();
+            if (editing && !rows.some(r=>JSON.stringify(r)===JSON.stringify(editing))){
+                get('form p').textContent = 'Event changed. Cancel and reopen it.';
+                return;
+            }
+            const next = rows.filter(r=>r.id!==editing?.id);
+            if (!remove) next.push({id:editing?.id || crypto.randomUUID(),
+                day:fields.day.value,time:fields.start.value,title:fields.subject.value.trim()});
+            localStorage.setItem(key,JSON.stringify(next));
+        } catch {
+            get('form p').textContent = 'Could not save. Check browser storage.';
+            return;
+        }
+        if (!remove) selected = fields.day.value;
+        dialog.close();
+        draw();
+    }
+    form.onsubmit = e=>{
+        e.preventDefault();
+        if (!fields.subject.value.trim()) {
+            get('form p').textContent = 'Enter an event title.';
+            return;
+        }
+        save(false);
+    };
+    get('.cal-delete').onclick = ()=>{ if(confirm('Delete this event?')) save(true); };
+    get('#cal-add').onclick = ()=>edit();
+    get('#cal-cancel').onclick = ()=>dialog.close();
+    function choose(day){ selected=day; draw(); }
+    get('#cal-today').onclick = ()=>choose(dateKey(new Date()));
+    function shift(delta){
+        const d = new Date(selected+'T12:00');
+        d.setMonth(d.getMonth()+delta,1);
+        if(d.getFullYear()>=1000 && d.getFullYear()<=9999) choose(dateKey(d));
+    }
+    get('#cal-next').onclick = ()=>shift(1);
+    get('#cal-prev').onclick = ()=>shift(-1);
+    function add(parent,tag,label){
+        const el=document.createElement(tag);
+        el.textContent=label;
+        parent.append(el);
+        return el;
+    }
+    function draw(){
+        if(!root.classList.contains('active')) return;
+        const grid=get('.cal-grid'), list=get('#cal-list');
+        grid.replaceChildren();
+        list.replaceChildren();
+        let rows=[];
+        try { rows=read(); } catch { add(list,'p','Browser events unavailable.'); }
+        if(opportunityLoadState!=='ready') add(list,'p',opportunityLoadState==='loading'?'Loading follow-ups…':'Follow-ups unavailable. Try reloading.');
+        for(const o of opportunities){
+            if(o.workflow?.follow_up_date && !['WON','LOST','CLOSED'].includes(o.stage)){
+                rows.push({day:o.workflow.follow_up_date.slice(0,10),time:'',source:o,
+                    title:[o.business_name,o.workflow.next_action].filter(Boolean).join(' · ') || 'Opportunity'});
+            }
+        }
+        const d=new Date(selected+'T12:00');
+        get('#cal-month').textContent=d.toLocaleDateString('en-US',{month:'long',year:'numeric'});
+        get('#cal-date').textContent=d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+        'Su Mo Tu We Th Fr Sa'.split(' ').forEach(s=>add(grid,'small',s));
+        d.setDate(1);
+        const month=d.getMonth();
+        for(let i=0;i<d.getDay();i++) add(grid,'span','');
+        while(d.getMonth()===month){
+            const day=dateKey(d), count=rows.filter(r=>r.day===day).length;
+            const b=add(grid,'button',d.getDate());
+            b.setAttribute('aria-pressed',String(selected===day));
+            b.setAttribute('aria-label',day+', '+count+' scheduled');
+            if(day===dateKey(new Date())) b.setAttribute('aria-current','date');
+            add(b,'b',count?'• '+count:'');
+            b.onclick=()=>choose(day);
+            d.setDate(d.getDate()+1);
+        }
+        const agenda=rows.filter(r=>r.day===selected).sort((a,b)=>a.time.localeCompare(b.time));
+        if(!agenda.length) add(list,'p','Nothing scheduled for this day.');
+        for(const r of agenda){
+            const b=add(list,'button','');
+            b.className='cal-entry';
+            add(b,'small',r.source?'Follow-up ↗':new Date('2000-01-01T'+r.time).toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'}));
+            add(b,'span',r.title);
+            b.onclick=()=>r.source?openOpportunityDetail(r.source):edit(r);
+        }
+    }
+    new MutationObserver(draw).observe(root,{attributes:true,attributeFilter:['class']});
+    window.addEventListener('storage',draw);
+    window.addEventListener('ascnd-opportunities-loaded',draw);
+})();
+
+(function setupSidebar(){
+    const sidebar=document.querySelector('.sidebar');
+    const toggle=document.getElementById('sidebarToggle');
+    if(!toggle) return;
+    const key='ascnd.sidebar.compact';
+    function render(compact){
+        sidebar.classList.toggle('compact',compact);
+        toggle.setAttribute('aria-expanded',String(!compact));
+        toggle.title=compact?'Expand sidebar':'Collapse sidebar';
+        toggle.setAttribute('aria-label',toggle.title);
+        toggle.textContent=compact?'›':'‹ Collapse';
+    }
+    sidebar.querySelectorAll('.nav-item').forEach(button=>{
+        const label=Array.from(button.childNodes).filter(n=>n.nodeType===3)
+            .map(n=>n.textContent.trim()).join('').trim();
+        if(label){
+            button.title=label;
+            button.setAttribute('aria-label',label);
+        }
+    });
+    let compact=false;
+    try { compact=localStorage.getItem(key)==='true'; } catch {}
+    render(compact);
+    toggle.onclick=()=>{
+        compact=!compact;
+        render(compact);
+        try { localStorage.setItem(key,String(compact)); } catch {}
+    };
+})();

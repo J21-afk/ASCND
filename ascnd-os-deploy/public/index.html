@@ -60,7 +60,8 @@
     </div>
 
 
-    <nav class="nav">
+    <button type="button" id="sidebarToggle" aria-controls="osNav" aria-expanded="true">‹ Collapse</button>
+    <nav class="nav" id="osNav">
 
         <button class="nav-item active" data-view="overview">
             <span>⌂</span>
@@ -73,6 +74,7 @@
     <b class="nav-count" id="inboxNavCount">0</b>
 </button>
 
+        <button class="nav-item" data-view="calendar"><span>▦</span> Calendar</button>
         <button class="nav-item" data-view="radar">
             <span>◈</span>
             Radar
@@ -428,6 +430,65 @@
 
             <!-- INBOX -->
 
+<section class="view" id="calendar">
+<style>
+#sidebarToggle {display:none}
+@media(min-width:651px){
+    #sidebarToggle {display:block;background:transparent;border:1px solid #91ceff33;color:#b4d8ef;border-radius:10px;min-height:36px;margin-bottom:14px;cursor:pointer}
+    #sidebarToggle:hover {background:#91ceff19}
+    .sidebar.compact {width:78px;flex:none;padding:22px 9px}
+    .compact .brand {padding:0 0 16px;justify-content:center}
+    .compact .brand img.sidebar-logo {width:46px;height:46px}
+    .compact .brand-text,.compact .user,.compact .system-status,.compact .nav-count {display:none}
+    .compact .nav-item {justify-content:center;font-size:0;gap:0;padding:10px 0}
+    .compact .nav-item span {font-size:19px}
+    .compact .ascnd-signout {font-size:11px;padding:10px 0;white-space:normal}
+    .compact #sidebarToggle {font-size:22px}
+}
+#calendar {color:#eef8ff}
+#calendar .cal-layout {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:18px;margin-top:20px}
+#calendar .panel {padding:clamp(12px,2vw,26px);min-width:0}
+#calendar header {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+#calendar h2 {font-size:19px;margin-right:auto}
+#calendar button,#calendar input {font:inherit;color:inherit;background:#87cdf011;border:1px solid #a4d7ff25;border-radius:10px;padding:10px;cursor:pointer}
+#calendar button:hover {background:#8ddcff24}
+#calendar .cal-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#calendar .cal-grid button {padding:7px 0;min-height:58px}
+#calendar small,#calendar p {color:#a6bfd1;font-size:13px;line-height:1.6}
+#calendar [aria-current=date] {border-color:#59daff}
+#calendar [aria-pressed=true],#calendar .primary {color:#031926;background:#76dfff;font-weight:650}
+#calendar b {display:block;font-size:11px;min-height:14px}
+#calendar .cal-entry {display:block;text-align:left;width:100%;margin:10px 0;overflow-wrap:anywhere}
+#calendar .cal-entry small {display:block;color:#73dfff}
+#calendar dialog {margin:auto;width:min(390px,94vw);padding:24px;background:#0c2031;color:white;border:1px solid #375267;border-radius:18px;color-scheme:dark}
+#calendar dialog::backdrop {background:#020a13bb}
+#calendar input {width:100%;margin:6px 0 16px;cursor:text}
+#calendar form h2 {margin-bottom:20px}
+#calendar .cal-delete {color:#ffaaaa}
+@media(max-width:980px){#calendar .cal-layout{grid-template-columns:minmax(0,1fr)}#calendar .cal-grid button{min-height:44px}}
+</style>
+<h1>Calendar</h1>
+<div class="cal-layout">
+<div class="panel">
+<header><h2 id="cal-month"></h2><button id="cal-prev" aria-label="Previous month">‹</button><button id="cal-today">Today</button><button id="cal-next" aria-label="Next month">›</button></header>
+<div class="cal-grid"></div>
+</div>
+<div class="panel">
+<header><h2 id="cal-date"></h2><button id="cal-add" class="primary">+ Event</button></header>
+<div id="cal-list" aria-live="polite"></div>
+<p>Events are saved only in this browser. Times are local. Open a follow-up to update its opportunity.</p>
+</div></div>
+<dialog><form>
+<h2>New event</h2>
+<label>Title<input required maxlength="120" name="subject" placeholder="Client meeting" autofocus></label>
+<label>Date<input required type="date" name="day" min="1000-01-01" max="9999-12-31"></label>
+<label>Start time<input required type="time" name="start"></label>
+<p role="alert"></p>
+<button type="button" class="cal-delete">Delete</button>
+<button type="button" id="cal-cancel">Cancel</button>
+<button class="primary">Save</button>
+</form></dialog>
+</section>
 <section class="view" id="inbox">
 
     <div class="section-heading">
