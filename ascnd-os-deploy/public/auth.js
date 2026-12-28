@@ -75,6 +75,7 @@
 
         appLoaded = true;
         const script = document.createElement("script");
+        script.dataset.owner = activeSession.user.id;
         script.src = "/app.js";
         script.onload = () => {
             const workflowScript = document.createElement("script");

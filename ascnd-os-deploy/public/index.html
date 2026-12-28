@@ -11,6 +11,47 @@
 </head>
 
 <body>
+<style>
+body {isolation:isolate;background:#04101f}
+body::before {display:none}
+#ascndOcean {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 87% 50%,#0b4055,#061529 56%)}
+#ascndOcean canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+@media(max-width:900px){#ascndOcean {background:radial-gradient(ellipse at 70% 98%,#0b4055,#061529 54%)}}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+ .app .sidebar {background:#04142598;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
+ .app :is(.panel,.metric,.assessment-overview,.cd-workspace,.radar-result-card,.goal-panel,.guidance-panel) {
+ background:linear-gradient(135deg,#819ec224,transparent 48%),#04172c75;
+ border:1px solid #c8ebff38;box-shadow:inset 0 1px 0 #efffff21,0 16px 44px #000b1b38;
+ backdrop-filter:blur(16px) saturate(115%);-webkit-backdrop-filter:blur(16px) saturate(115%)}
+}
+</style>
+<div id="ascndOcean" aria-hidden="true"><canvas></canvas></div>
+<script>
+(()=>{
+// Same canvas geometry, gradient and animation timing as the ASCND homepage.
+const c=document.querySelector('#ascndOcean canvas'),ctx=c.getContext('2d'),motion=matchMedia('(prefers-reduced-motion: reduce)');if(!ctx)return;let w,h,m;
+function size(){w=c.clientWidth;h=c.clientHeight;m=w<=900;let d=Math.min(devicePixelRatio,2);c.width=w*d;c.height=h*d;ctx.setTransform(d,0,0,d,0,0)}
+function draw(t){ctx.clearRect(0,0,w,h);let x0=m?-w*.08:w*.38,W=w-x0,H=m?Math.min(285,h*.26):h*.71,Y=m?h-H*.88:h*.18;
+let grad=ctx.createLinearGradient(x0,0,w,0);grad.addColorStop(0,'#3285ba00');grad.addColorStop(.31,'#349ab967');grad.addColorStop(.7,'#8effea');grad.addColorStop(1,'#33aadb8f');
+for(let i=0;i<88;i++){let v=i/87;ctx.beginPath();for(let j=0;j<=160;j++){let u=j/160,x=x0+u*W,y=Y+H*(.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7));ctx.lineTo(x,y)}
+ctx.globalAlpha=.32+.5*Math.pow(Math.cos(v*5+t*.3),2);ctx.strokeStyle=grad;ctx.lineWidth=i%11===0?1.55:.7;ctx.stroke()}}
+let last=-100,request;
+function frame(t){
+ if(t-last>40){draw(t*.00022);last=t}
+ request=requestAnimationFrame(frame);
+}
+function start(){
+ cancelAnimationFrame(request);
+ size();
+ if(motion.matches) draw(0);
+ else {last=-100;frame(performance.now())}
+}
+start();
+window.addEventListener('resize',start);
+motion.onchange=start;
+})();
+</script>
+
 
     <div class="app">
 
@@ -57,10 +98,9 @@
             <div class="brand-name">ASCND</div>
             <div class="brand-subtitle">SYSTEMS</div>
         </div>
+        <button type="button" id="sidebarToggle" aria-controls="osNav" aria-expanded="true">←</button>
     </div>
-
-
-    <nav class="nav">
+    <nav class="nav" id="osNav">
 
         <button class="nav-item active" data-view="overview">
             <span>⌂</span>
@@ -73,6 +113,7 @@
     <b class="nav-count" id="inboxNavCount">0</b>
 </button>
 
+        <button class="nav-item" data-view="calendar"><span>▦</span> Calendar</button>
         <button class="nav-item" data-view="radar">
             <span>◈</span>
             Radar
@@ -428,6 +469,73 @@
 
             <!-- INBOX -->
 
+<section class="view" id="calendar">
+<style>
+#sidebarToggle {display:none}
+@media(min-width:651px){
+    .sidebar .brand {padding-inline:0;gap:7px}
+    .sidebar .brand img.sidebar-logo {width:49px;height:49px}
+    #sidebarToggle {display:grid;place-items:center;flex:0 0 32px;width:32px;height:32px;margin-left:auto;padding:0;background:#91ceff09;border:1px solid #91ceff40;color:#c6e5fb;border-radius:8px;font:18px/1 Arial,sans-serif;cursor:pointer}
+    @media(max-width:900px){
+        .sidebar .brand img.sidebar-logo {width:33px;height:33px}
+        .sidebar .brand-name {font-size:15px;letter-spacing:1px}
+        .sidebar .brand-subtitle {letter-spacing:1px}
+    }
+    #sidebarToggle:hover {background:#91ceff19}
+    .sidebar.compact {width:78px;flex:none;padding:22px 9px}
+    .compact .brand {padding:0 0 16px;justify-content:center}
+    .compact .brand img.sidebar-logo {width:46px;height:46px}
+    .compact .brand-text,.compact .user,.compact .system-status,.compact .nav-count {display:none}
+    .compact .nav-item {justify-content:center;font-size:0;gap:0;padding:10px 0}
+    .compact .nav-item span {font-size:19px}
+    .compact .ascnd-signout {font-size:11px;padding:10px 0;white-space:normal}
+    .compact .brand {flex-direction:column;gap:12px}
+    .compact #sidebarToggle {margin:0}
+}
+#calendar {color:#eef8ff}
+#calendar .cal-layout {display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,1fr);gap:18px;margin-top:20px}
+#calendar .panel {padding:clamp(12px,2vw,26px);min-width:0}
+#calendar header {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+#calendar h2 {font-size:19px;margin-right:auto}
+#calendar button,#calendar input {font:inherit;color:inherit;background:#87cdf011;border:1px solid #a4d7ff25;border-radius:10px;padding:10px;cursor:pointer}
+#calendar button:hover {background:#8ddcff24}
+#calendar .cal-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}
+#calendar .cal-grid button {padding:7px 0;min-height:58px}
+#calendar small,#calendar p {color:#a6bfd1;font-size:13px;line-height:1.6}
+#calendar [aria-current=date] {border-color:#59daff}
+#calendar [aria-pressed=true],#calendar .primary {color:#031926;background:#76dfff;font-weight:650}
+#calendar b {display:block;font-size:11px;min-height:14px}
+#calendar .cal-entry {display:block;text-align:left;width:100%;margin:10px 0;overflow-wrap:anywhere}
+#calendar .cal-entry small {display:block;color:#73dfff}
+#calendar dialog {margin:auto;width:min(390px,94vw);padding:24px;background:#0c2031;color:white;border:1px solid #375267;border-radius:18px;color-scheme:dark}
+#calendar dialog::backdrop {background:#020a13bb}
+#calendar input {width:100%;margin:6px 0 16px;cursor:text}
+#calendar form h2 {margin-bottom:20px}
+#calendar .cal-delete {color:#ffaaaa}
+@media(max-width:980px){#calendar .cal-layout{grid-template-columns:minmax(0,1fr)}#calendar .cal-grid button{min-height:44px}}
+</style>
+<h1>Calendar</h1>
+<div class="cal-layout">
+<div class="panel">
+<header><h2 id="cal-month"></h2><button id="cal-prev" aria-label="Previous month">‹</button><button id="cal-today">Today</button><button id="cal-next" aria-label="Next month">›</button></header>
+<div class="cal-grid"></div>
+</div>
+<div class="panel">
+<header><h2 id="cal-date"></h2><button id="cal-add" class="primary">+ Event</button></header>
+<div id="cal-list" aria-live="polite"></div>
+<p>Events are saved only in this browser. Times are local. Open a follow-up to update its opportunity.</p>
+</div></div>
+<dialog><form>
+<h2>New event</h2>
+<label>Title<input required maxlength="120" name="subject" placeholder="Client meeting" autofocus></label>
+<label>Date<input required type="date" name="day" min="1000-01-01" max="9999-12-31"></label>
+<label>Start time<input required type="time" name="start"></label>
+<p role="alert"></p>
+<button type="button" class="cal-delete">Delete</button>
+<button type="button" id="cal-cancel">Cancel</button>
+<button class="primary">Save</button>
+</form></dialog>
+</section>
 <section class="view" id="inbox">
 
     <div class="section-heading">
