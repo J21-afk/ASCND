@@ -15,7 +15,7 @@
 body {isolation:isolate;background:#04101f}
 body::before {display:none}
 #ascndOcean {position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 87% 50%,#0b4055,#061529 56%)}
-#ascndOcean canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none;transition:transform 1s ease-out}
+#ascndOcean canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 @media(max-width:900px){#ascndOcean {background:radial-gradient(ellipse at 70% 98%,#0b4055,#061529 54%)}}
 @supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
  .app .sidebar {background:#04142598;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px)}
@@ -35,12 +35,20 @@ function draw(t){ctx.clearRect(0,0,w,h);let x0=m?-w*.08:w*.38,W=w-x0,H=m?Math.mi
 let grad=ctx.createLinearGradient(x0,0,w,0);grad.addColorStop(0,'#3285ba00');grad.addColorStop(.31,'#349ab967');grad.addColorStop(.7,'#8effea');grad.addColorStop(1,'#33aadb8f');
 for(let i=0;i<88;i++){let v=i/87;ctx.beginPath();for(let j=0;j<=160;j++){let u=j/160,x=x0+u*W,y=Y+H*(.60+.42*(v-.5)+.19*Math.sin(u*6+v*3+t)-.52*Math.exp(-Math.pow((u-.68-v*.13)/.17,2))*(.98-v*.35)+.085*Math.sin(u*9-v*6+t*.7));ctx.lineTo(x,y)}
 ctx.globalAlpha=.32+.5*Math.pow(Math.cos(v*5+t*.3),2);ctx.strokeStyle=grad;ctx.lineWidth=i%11===0?1.55:.7;ctx.stroke()}}
-let last=-100;function frame(t){if(t-last>40){draw(motion.matches?0:t*.00022);last=t}if(!motion.matches)requestAnimationFrame(frame)}size();frame(0);window.addEventListener('resize',()=>{size();draw(0)});motion.onchange=()=>{c.style.transform="";if(!motion.matches)frame(performance.now());else draw(0)};
-
-window.addEventListener('pointermove',e=>{
- if(!motion.matches && e.pointerType!=='touch')c.style.transform='translateY('+((e.clientY/innerHeight-.5)*18)+'px)';
-},{passive:true});
-document.documentElement.addEventListener('pointerleave',()=>{c.style.transform=''});
+let last=-100,request;
+function frame(t){
+ if(t-last>40){draw(t*.00022);last=t}
+ request=requestAnimationFrame(frame);
+}
+function start(){
+ cancelAnimationFrame(request);
+ size();
+ if(motion.matches) draw(0);
+ else {last=-100;frame(performance.now())}
+}
+start();
+window.addEventListener('resize',start);
+motion.onchange=start;
 })();
 </script>
 
