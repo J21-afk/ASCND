@@ -6600,7 +6600,7 @@ function escapeGlobalSearchHTML(value) {
         toggle.setAttribute('aria-expanded',String(!compact));
         toggle.title=compact?'Expand sidebar':'Collapse sidebar';
         toggle.setAttribute('aria-label',toggle.title);
-        toggle.textContent=compact?'›':'‹ Collapse';
+        toggle.textContent=compact?'→':'←';
     }
     sidebar.querySelectorAll('.nav-item').forEach(button=>{
         const label=Array.from(button.childNodes).filter(n=>n.nodeType===3)
