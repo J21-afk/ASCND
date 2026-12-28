@@ -187,3 +187,7 @@ button:disabled { opacity: .55; cursor: wait; }
 @media(prefers-reduced-motion:no-preference){#goalProgressFill{transition:width .5s ease}.attention-record{transition:background-color .18s ease}}
 @media(max-width:700px){#radar .panel,.radar-result-card,.goal-panel,.guidance-panel{padding:20px} .radar-intelligence-grid{grid-template-columns:1fr}.radar-intelligence-column + .radar-intelligence-column{border-left:0;border-top:1px solid var(--border);padding-top:18px}.attention-record{padding:18px;gap:12px;align-items:flex-start;flex-direction:column}.goal-heading{align-items:flex-start}#goalPotential{font-size:36px}.goal-details{gap:22px}.goal-details div{flex-basis:40%;min-width:100px}.inbox-filters{padding-inline:18px}}
 @media(min-width:701px){.radar-intelligence-column + .radar-intelligence-column{padding-left:24px}}
+
+/* Keep navigation scrollable when the viewport is short. */
+.app .sidebar { scrollbar-width: none; }
+.app .sidebar::-webkit-scrollbar { display: none; }
